@@ -92,8 +92,8 @@ async function loadYaml(file: string) {
 
 function parseYaml(source: string, file: string) {
   try {
-    // A later duplicate key replaces an earlier one.
-    return YAML.parse(source, { uniqueKeys: false });
+    // As with js-yaml, a later duplicate key replaces an earlier one, and `<<` merges a mapping.
+    return YAML.parse(source, { uniqueKeys: false, merge: true });
   } catch (error) {
     throw new Error(`Could not parse ${file}`, { cause: error });
   }
