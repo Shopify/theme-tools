@@ -82,8 +82,4 @@ prettier --plugin . --write path/to/files.liquid
 
 ## How to contribute
 
-1. Fork it ( https://github.com/Shopify/prettier-plugin-liquid/fork )
-2. Create your feature branch (`git checkout -b my-new-feature`)
-3. Commit your changes (`git commit -am 'Add some feature'`)
-4. Push to the branch (`git push origin my-new-feature`)
-5. Create a new Pull Request
+This plugin lives in [Shopify/theme-tools](https://github.com/Shopify/theme-tools), a read-only mirror of Shopify's monorepo that doesn't accept pull requests. Please report bugs and request features in [its issues](https://github.com/Shopify/theme-tools/issues). [CONTRIBUTING.md](https://github.com/Shopify/theme-tools/blob/main/CONTRIBUTING.md) has the details.

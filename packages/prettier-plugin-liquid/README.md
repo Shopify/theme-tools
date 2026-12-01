@@ -147,7 +147,7 @@ Examples:
 
 ## Known issues
 
-Take a look at our [known issues](./KNOWN_ISSUES.md) and [open issues](https://github.com/Shopify/prettier-plugin-liquid/issues).
+Take a look at our [known issues](./KNOWN_ISSUES.md) and [open issues](https://github.com/Shopify/theme-tools/issues).
 
 ## Contributing
 
