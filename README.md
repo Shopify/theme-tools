@@ -40,9 +40,9 @@ They can be used individually or collectively, catering to varied use cases and 
 
 ## Contributing
 
-Contributions to the Theme Tools repository are highly encouraged.
-
-See [CONTRIBUTING.md](./docs/contributing.md) for more details.
+This repository is a read-only mirror of Shopify's monorepo, so we don't accept pull requests.
+Please report bugs and request features in [issues](https://github.com/Shopify/theme-tools/issues).
+[CONTRIBUTING.md](./docs/contributing.md) has the details.
 
 ## License
 
