@@ -14,7 +14,7 @@ jobs:
   publish-packages:
     runs-on: ubuntu-latest
     outputs:
-      hasChangesets: ${{ steps.changesets.outputs.hasChangesets }}
+      hasChangesets: ${{ steps.changesets.outputs.has-changesets }}
     permissions:
       contents: write
       pull-requests: write
@@ -68,30 +68,30 @@ jobs:
 
       - name: Create Release Pull Request or Publish to npm
         id: changesets
-        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
+        # v2 is the version that runs Changesets 3
+        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           # Put date in the title and commit message
-          title: "Theme Tools Release — ${{ steps.date.outputs.date }}"
-          commit: "Theme Tools Release — ${{ steps.date.outputs.date }}"
+          pr-title: "Theme Tools Release — ${{ steps.date.outputs.date }}"
+          commit-message: "Theme Tools Release — ${{ steps.date.outputs.date }}"
           # When there are no changesets, this gets called
-          publish: pnpm changeset publish
+          publish-script: pnpm changeset publish
           # When there are changesets, this gets called and then a PR is opened/updated
-          version: pnpm release
+          version-script: pnpm release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PNPM_CONFIG_PROVENANCE: true
 
       - name: Clear GitHub credentials before marketplace publish
         run: rm -f "$HOME/.netrc"
 
       - name: VS Code Marketplace publish
-        if: steps.changesets.outputs.hasChangesets == 'false' && steps.marketplace-version.outputs.version != steps.package-version.outputs.version
+        if: steps.changesets.outputs.has-changesets == 'false' && steps.marketplace-version.outputs.version != steps.package-version.outputs.version
         run: pnpm publish:vsce
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
 
       - name: Open VSX Registry publish
-        if: steps.changesets.outputs.hasChangesets == 'false' && steps.marketplace-version.outputs.version != steps.package-version.outputs.version
+        if: steps.changesets.outputs.has-changesets == 'false' && steps.marketplace-version.outputs.version != steps.package-version.outputs.version
         run: pnpm publish:ovsx
         env:
           OVSX_PAT: ${{ secrets.OPENVSX_TOKEN }}
