@@ -124,11 +124,7 @@ export function startServer(
     getModeForURI,
   );
   const diagnosticsManager = new DiagnosticsManager(connection);
-  const documentLinksProvider = new DocumentLinksProvider(
-    documentManager,
-    findThemeRootURI,
-    fileExists,
-  );
+  const documentLinksProvider = new DocumentLinksProvider(documentManager, themeGraphManager);
   const codeActionsProvider = new CodeActionsProvider(documentManager, diagnosticsManager);
   const onTypeFormattingProvider = new OnTypeFormattingProvider(
     documentManager,

@@ -1,5 +1,8 @@
+import { AbstractFileSystem, FileType } from '@shopify/theme-check-common';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DocumentManager } from '../documents';
+import { ThemeGraphManager } from '../server/ThemeGraphManager';
+import { mockConnection } from '../test/MockConnection';
 import { DocumentLinksProvider } from './DocumentLinksProvider';
 
 describe('DocumentLinksProvider', () => {
@@ -8,15 +11,73 @@ describe('DocumentLinksProvider', () => {
   let rootUri: string;
   let uriString: string;
   let files: Set<string>;
+  let fileContents: Map<string, string>;
 
   beforeEach(() => {
+    rootUri = 'file:///path/to/project';
     files = new Set();
-    documentManager = new DocumentManager();
-    documentLinksProvider = new DocumentLinksProvider(
-      documentManager,
-      async () => rootUri,
-      async (uri) => files.has(uri),
+    fileContents = new Map();
+    const fs: AbstractFileSystem = {
+      readFile: async (uri) => {
+        if (fileContents.has(uri)) return fileContents.get(uri)!;
+        const doc = documentManager.get(uri);
+        if (doc) return doc.textDocument.getText();
+        if (files.has(uri)) return '';
+        throw new Error(`File not found: ${uri}`);
+      },
+      readDirectory: async (uri) => {
+        const prefix = uri.endsWith('/') ? uri : `${uri}/`;
+        const entries = new Map<string, FileType>();
+        const allUris = new Set([
+          ...files,
+          ...fileContents.keys(),
+          ...documentManager.openDocuments.map((d) => d.uri),
+        ]);
+        for (const fileUri of allUris) {
+          if (!fileUri.startsWith(prefix)) continue;
+          const rest = fileUri.slice(prefix.length);
+          const slashIdx = rest.indexOf('/');
+          if (slashIdx === -1) {
+            entries.set(fileUri, FileType.File);
+          } else {
+            entries.set(`${prefix}${rest.slice(0, slashIdx)}`, FileType.Directory);
+          }
+        }
+        return [...entries.entries()];
+      },
+      stat: async (uri) => {
+        const isFile = files.has(uri) || fileContents.has(uri) || !!documentManager.get(uri);
+        if (isFile) {
+          return { type: FileType.File, size: 1 };
+        }
+        const prefix = uri.endsWith('/') ? uri : `${uri}/`;
+        const allUris = new Set([
+          ...files,
+          ...fileContents.keys(),
+          ...documentManager.openDocuments.map((d) => d.uri),
+        ]);
+        for (const fileUri of allUris) {
+          if (fileUri.startsWith(prefix) || uri === rootUri) {
+            return { type: FileType.Directory, size: 0 };
+          }
+        }
+        throw new Error(`File not found: ${uri}`);
+      },
+    };
+    documentManager = new DocumentManager(
+      fs,
+      undefined,
+      undefined,
+      async () => 'theme',
+      async () => true,
     );
+    const themeGraphManager = new ThemeGraphManager(
+      mockConnection(rootUri),
+      documentManager,
+      fs,
+      async () => rootUri,
+    );
+    documentLinksProvider = new DocumentLinksProvider(documentManager, themeGraphManager);
   });
 
   it('should return an empty array for non-LiquidHtml documents', async () => {
@@ -38,8 +99,8 @@ describe('DocumentLinksProvider', () => {
   });
 
   it('should return a list of document links with correct URLs for a LiquidHtml document', async () => {
-    uriString = 'file:///path/to/liquid-html-document.liquid';
     rootUri = 'file:///path/to/project';
+    uriString = `${rootUri}/sections/liquid-html-document.liquid`;
 
     const liquidHtmlContent = `
       {% render 'snippet1' %}
@@ -129,12 +190,69 @@ describe('DocumentLinksProvider', () => {
   });
 
   it('should not create a link for the {% partial %} tag', async () => {
-    uriString = 'file:///path/to/liquid-html-document.liquid';
     rootUri = 'file:///path/to/project';
+    uriString = `${rootUri}/sections/liquid-html-document.liquid`;
 
     documentManager.open(uriString, `{% partial 'x' %}{% endpartial %}`, 1);
 
     const result = await documentLinksProvider.documentLinks(uriString);
     expect(result).toEqual([]);
+  });
+
+  it('should create links for schema block and preset references while skipping @theme/@app', async () => {
+    rootUri = 'file:///path/to/project';
+    uriString = `${rootUri}/sections/hero.liquid`;
+    files.add(`${rootUri}/blocks/custom-block.liquid`);
+    files.add(`${rootUri}/blocks/preset-block.liquid`);
+    files.add(`${rootUri}/blocks/public-block.liquid`);
+
+    documentManager.open(
+      uriString,
+      `
+      {% schema %}
+      {
+        "name": "Hero",
+        "blocks": [
+          { "type": "@theme" },
+          { "type": "@app" },
+          { "type": "custom-block" }
+        ],
+        "presets": [
+          {
+            "name": "Hero",
+            "blocks": [{ "type": "preset-block" }]
+          }
+        ]
+      }
+      {% endschema %}
+    `,
+      1,
+    );
+
+    const result = await documentLinksProvider.documentLinks(uriString);
+    expect(result).toHaveLength(2);
+    expect(result.map((link) => link.target)).toEqual(
+      expect.arrayContaining([
+        `${rootUri}/blocks/custom-block.liquid`,
+        `${rootUri}/blocks/preset-block.liquid`,
+      ]),
+    );
+  });
+
+  it('should create links from web components to their JavaScript asset', async () => {
+    rootUri = 'file:///path/to/project';
+    uriString = `${rootUri}/sections/product.liquid`;
+    fileContents.set(
+      `${rootUri}/assets/custom-element.js`,
+      `
+      class CustomElement extends HTMLElement {}
+      customElements.define('custom-element', CustomElement);
+    `,
+    );
+
+    documentManager.open(uriString, `<custom-element></custom-element>`, 1);
+
+    const result = await documentLinksProvider.documentLinks(uriString);
+    expect(result.map((link) => link.target)).toEqual([`${rootUri}/assets/custom-element.js`]);
   });
 });
