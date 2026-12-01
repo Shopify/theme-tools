@@ -4,7 +4,6 @@
 .eslintrc.js
 .projections.json
 .gitignore
-.gitmodules
 src/
 scripts/
 images/*.gif
@@ -15,6 +14,3 @@ RELEASING.md
 webpack.config.js
 theme-check-vscode*.vsix
 yarn.lock
-
-syntaxes/
-!syntaxes/grammars

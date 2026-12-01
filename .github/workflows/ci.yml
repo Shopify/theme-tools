@@ -17,8 +17,6 @@ jobs:
     name: Code quality
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: true
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -50,6 +48,9 @@ jobs:
           pnpm rust:checks-meta
           git diff --exit-code -- crates/theme-check/src/node/checks-meta.json
 
+      - name: Check that the Liquid grammar's JSON is built from its YAML
+        run: git diff --exit-code -- packages/liquid-tm-grammar/grammars
+
   rust:
     runs-on: ubuntu-latest
     name: Rust
@@ -79,8 +80,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: true
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -120,8 +119,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: true
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -143,6 +140,9 @@ jobs:
 
       - name: Run the unit tests
         run: pnpm test
+
+      - name: Run the Liquid grammar tests
+        run: pnpm --filter @shopify/liquid-tm-grammar test
 
       - name: Run the prettier2 unit tests
         run: pnpm --dir packages/prettier-plugin-liquid test

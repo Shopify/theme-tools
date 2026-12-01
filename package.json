@@ -14,6 +14,7 @@
     "packages/lang-*",
     "packages/codemirror-language-client",
     "packages/liquid-html-parser",
+    "packages/liquid-tm-grammar",
     "packages/prettier-plugin-liquid",
     "packages/theme-check-*",
     "packages/theme-graph",
