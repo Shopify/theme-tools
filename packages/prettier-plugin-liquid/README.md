@@ -151,7 +151,7 @@ Take a look at our [known issues](./KNOWN_ISSUES.md) and [open issues](https://g
 
 ## Contributing
 
-[Read our contributing guide](CONTRIBUTING.md)
+This plugin lives in [Shopify/theme-tools](https://github.com/Shopify/theme-tools), a read-only mirror of Shopify's monorepo that doesn't accept pull requests. Please report bugs and request features in [its issues](https://github.com/Shopify/theme-tools/issues).
 
 ## License
 
