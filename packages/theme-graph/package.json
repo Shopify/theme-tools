@@ -36,7 +36,6 @@
     "vscode-uri": "^3.0.7"
   },
   "devDependencies": {
-    "@shopify/theme-check-node": "workspace:^4.1.0",
     "@types/node": "^22.18.8",
     "yaml": "^2.8.3"
   }

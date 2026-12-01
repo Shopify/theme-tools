@@ -320,9 +320,6 @@ importers:
         specifier: ^3.0.7
         version: 3.1.0
     devDependencies:
-      '@shopify/theme-check-node':
-        specifier: workspace:^4.1.0
-        version: link:../theme-check-node
       '@types/node':
         specifier: ^22.18.8
         version: 22.18.8
