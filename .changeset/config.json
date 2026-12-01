@@ -1,6 +1,6 @@
 {
-  "$schema": "https://unpkg.com/@changesets/config@2.3.1/schema.json",
-  "changelog": "@changesets/cli/changelog",
+  "$schema": "https://unpkg.com/@changesets/config@4.0.1/schema.json",
+  "changelog": "./changelog-summary.mjs",
   "commit": false,
   "fixed": [
     ["@shopify/prettier-plugin-liquid"],
@@ -12,5 +12,7 @@
   "linked": [],
   "access": "public",
   "baseBranch": "origin/main",
-  "updateInternalDependencies": "patch"
+  "updateInternalDependencies": "patch",
+  "privatePackages": { "version": true, "tag": false },
+  "format": false
 }
