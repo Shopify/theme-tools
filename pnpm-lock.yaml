@@ -169,10 +169,10 @@ importers:
         specifier: ^9.2.0
         version: 9.2.2
       vscode-oniguruma:
-        specifier: latest
+        specifier: ^2.0.1
         version: 2.0.1
       vscode-textmate:
-        specifier: latest
+        specifier: ^9.3.2
         version: 9.3.2
 
   packages/prettier-plugin-liquid:
