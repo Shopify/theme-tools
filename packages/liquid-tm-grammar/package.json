@@ -18,9 +18,10 @@
     "syntax-highlighting"
   ],
   "scripts": {
-    "build": "ts-node --transpile-only src/build.ts",
+    "build": "pnpm build:ts && node dist/build.js",
     "build:ci": "pnpm build",
-    "dev": "ts-node --transpile-only src/watch.ts",
+    "build:ts": "tsc -p tsconfig.build.json",
+    "dev": "pnpm build:ts && node dist/watch.js",
     "type-check": "tsc --noEmit"
   },
   "devDependencies": {

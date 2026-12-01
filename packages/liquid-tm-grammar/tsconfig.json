@@ -1,8 +1,10 @@
 {
   "extends": "../../tsconfig.json",
   "include": ["./src/**/*.ts"],
+  "exclude": ["./dist"],
   "compilerOptions": {
-    "noEmit": true,
-    "rootDir": "src"
+    "outDir": "dist",
+    "rootDir": "src",
+    "tsBuildInfoFile": "dist/tsconfig.tsbuildinfo"
   }
 }
