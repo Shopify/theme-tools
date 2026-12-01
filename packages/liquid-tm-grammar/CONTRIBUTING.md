@@ -1,7 +1,6 @@
-You want to make changes to the syntax highlighting and don't know where to start and how to see the impact of your changes? This document should get you started.
+This document explains how to change the Liquid syntax highlighting grammar and see the effect of your changes.
 
-It's a bit clunky. I apologize. There isn't a whole lot of people who write their own syntax highlighting grammars.
-
+ * [Where the grammar lives](#where-the-grammar-lives)
  * [Overview](#overview)
  * [Testing in Visual Studio Code](#testing-in-visual-studio-code)
     * [Setup](#setup)
@@ -9,69 +8,61 @@ It's a bit clunky. I apologize. There isn't a whole lot of people who write thei
     * [Unit Testing](#unit-testing)
  * [Helpful Resources](#helpful-resources)
 
+## Where the grammar lives
+
+The source of the grammar is [`packages/liquid-tm-grammar`](https://github.com/Shopify/theme-tools/tree/main/packages/liquid-tm-grammar) in [Shopify/theme-tools](https://github.com/Shopify/theme-tools). The Shopify Liquid VS Code extension in that repository bundles it.
+
+[Shopify/liquid-tm-grammar](https://github.com/Shopify/liquid-tm-grammar) keeps a copy of the grammar, which is updated after Theme Tools releases a new version of it. Make and test changes in Shopify/theme-tools, as this document describes. See its [CONTRIBUTING.md](https://github.com/Shopify/theme-tools/blob/main/CONTRIBUTING.md) for how that repository takes contributions.
+
 ## Overview
 
 Much like [microsoft/TypeScript-TmLanguage](https://github.com/microsoft/TypeScript-TmLanguage), the `.tmLanguage` files are maintained in [YAML](https://yaml.org/) to make them easier to consume and edit by humans.
 
-The `*.tmLanguage.json` files are _generated_ by our build and are _not_ maintained manually.
+The `grammars/*.tmLanguage.json` files are _generated_ by the build from the YAML files and are _not_ maintained manually. Commit them with the YAML change that produced them.
 
 ## Testing in Visual Studio Code
 
 ### Setup
 
-Visual Studio Code only lets you debug _extensions_, so we'll use [`theme-check-vscode`](https://github.com/shopify/theme-check-vscode) for this. Since this repository is a `git submodule` of `theme-check-vscode`.
+Visual Studio Code only lets you debug _extensions_, so you test the grammar with the VS Code extension in Shopify/theme-tools.
 
-1. Clone [theme-check-vscode](https://github.com/Shopify/theme-check-vscode).
+1. Clone [Shopify/theme-tools](https://github.com/Shopify/theme-tools):
 
-  ```sh
-  git clone --recurse-submodules https://github.com/Shopify/theme-check-vscode
-  ```
+   ```sh
+   git clone https://github.com/Shopify/theme-tools.git
+   ```
 
-  NOTE: If you forgot the `--recurse-submodules` flag, you can fix it with the following command at the root of the `theme-check-vscode` directory:
+2. Install the dependencies and build the packages, at the root of the clone:
 
-  ```sh
-  git submodule update --init --recursive
-  ```
-
-2. Install dependencies
-
-  ```
-  cd theme-check-vscode
-  yarn install
-  ```
+   ```sh
+   cd theme-tools
+   pnpm install
+   pnpm build
+   ```
 
 ### Visual development
 
-1. In a terminal, at the root of `theme-check-vscode`, build the extension:
+1. In a terminal, at the root of `theme-tools`, start the YAML to JSON watcher:
 
    ```sh
-   cd path/to/theme-check-vscode
-   npm run build
+   pnpm --filter @shopify/liquid-tm-grammar dev
    ```
 
-2. Start the YAML->JSON syntax highlighting watcher:
+2. Open the `theme-tools` folder in VS Code.
 
-   ```sh
-   npm run dev:syntax
-   ```
+3. Press `F5` (or Run > Start Debugging), with the `Debug Node Extension` launch configuration.
 
-3. In VS Code, at the root of `theme-check-vscode`, open `src/extension.js`.
+   Its build copies `packages/liquid-tm-grammar/grammars` into the extension's `dist/grammars`.
 
-4. Press `F5` (or Run > Start Debugging menu option).
+4. In the `[Extension Development Host]` window, open the `packages/liquid-tm-grammar/tests/cases` folder. Open any `*.liquid` file.
 
-5. Select the `VS Code Extension Development` option.
+5. In the other window, change any of the grammar's YAML files. The watcher rebuilds the JSON files.
 
-  ![vscode extension development](images/vscode-extension-development.png)
+6. Restart the debug session (`⇧⌘F5`, or Run > Restart Debugging), so that the build copies the new JSON files.
 
-6. In the `[Extension Development Host]` window, open the `theme-check-vscode/syntaxes/test` folder. Open any `*.liquid` file.
+   You should see the result of your changes in the `[Extension Development Host]` window.
 
-7. In the other window, make modifications to any of the language grammar files (the YAML files).
-
-8. In the `[Extension Development Host]` window, hit `⌘+R` to refresh.
-
-   You should see the result of your changes.
-
-9. Repeat step 7-8 until satisfied.
+7. Repeat steps 5 and 6 until satisfied.
 
 It is highly recommended you setup [VS Code's Scope inspector](https://code.visualstudio.com/api/language-extensions/syntax-highlight-guide#scope-inspector). This will greatly help you debug your changes.
 
@@ -79,37 +70,35 @@ It is highly recommended you setup [VS Code's Scope inspector](https://code.visu
 
 Turns out this is kind of hard to test. The folks at Microsoft have a text-based workflow that involves committing "baseline" outputs for a series of files. We're doing the same here.
 
-1. In a terminal, go into the `theme-check-vscode/syntaxes` folder.
+Run these commands at the root of `theme-tools`.
 
-  ```sh
-  cd path/to/theme-check-vscode
-  cd syntaxes
-  ```
+1. Make changes to any of the YAML files.
 
-2. Make changes to any of the YAML files.
+2. Build the JSON files and generate new traces:
 
-3. Generate new traces:
+   ```sh
+   pnpm --filter @shopify/liquid-tm-grammar build
+   pnpm --filter @shopify/liquid-tm-grammar test
+   ```
 
-  ```
-  yarn test
-  ```
+   The tests compare the traces in `packages/liquid-tm-grammar/tests/generated/*.baseline.txt` with the accepted baselines in `packages/liquid-tm-grammar/tests/baselines`.
 
-4. Inspect the result of the `theme-check-vsode/syntaxes/test/generated/*.baseline.txt` files.
+3. Look at the diff between your changes and the accepted baselines:
 
-5. Look at the diff between your changes and the accepted baselines:
+   ```sh
+   pnpm --filter @shopify/liquid-tm-grammar test:diff
+   ```
 
-  ```sh
-  yarn test:diff
-  ```
+4. Repeat steps 1 to 3 until satisfied.
 
-6. Repeat step 2–5 until satisfied.
+5. Accept and commit the changes as the new baselines:
 
-7. Accept and commit the changes as the new baselines.
+   ```sh
+   pnpm --filter @shopify/liquid-tm-grammar test:accept
+   git add packages/liquid-tm-grammar/tests/baselines packages/liquid-tm-grammar/grammars
+   ```
 
-  ```sh
-  yarn test:accept
-  yarn add tests/baselines
-  ```
+To add a test, add a `*.liquid` file to `packages/liquid-tm-grammar/tests/cases`, then run the tests. They fail for a case that has no baseline yet. Check its trace in `tests/generated`, then accept it as the new baseline.
 
 ## Helpful Resources
 
