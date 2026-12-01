@@ -73,6 +73,7 @@ main() {
     gh repo clone "$TARGET_REPO" "$target" -- --quiet
   fi
 
+  check_newer_than_target "$target" "$version" "$dry_run"
   copy_grammar "$source" "$commit" "$prefix" "$target" "$version"
 
   if git -C "$target" diff --cached --quiet; then
@@ -127,6 +128,28 @@ Its source is [\`$prefix\`](https://github.com/$SOURCE_REPO/tree/main/$prefix) i
 
 These files are version $version of the grammar.
 EOF
+}
+
+# A copy never moves Shopify/liquid-tm-grammar back to an older version. A dry run only warns.
+check_newer_than_target() {
+  local target="$1" version="$2" dry_run="$3"
+  local copied
+  copied="$(sed -n 's/^These files are version \(.*\) of the grammar\.$/\1/p' "$target/README.md" 2>/dev/null)"
+  [ -n "$copied" ] || return 0
+
+  if node -e '
+    const [a, b] = process.argv.slice(1).map((v) => v.split("-")[0].split(".").map(Number));
+    const order = a.map((n, i) => n - b[i]).find((d) => d !== 0) ?? 0;
+    process.exit(order < 0 ? 1 : 0);
+  ' "$version" "$copied"; then
+    return 0
+  fi
+
+  if [ "$dry_run" = true ]; then
+    echo "Warning: $TARGET_REPO has version $copied, newer than $version. A real run stops here." >&2
+    return 0
+  fi
+  fail "$TARGET_REPO has version $copied, newer than $version. Copy from an up-to-date main."
 }
 
 # A release is on GitHub when its commit is on main. A dry run only warns.
