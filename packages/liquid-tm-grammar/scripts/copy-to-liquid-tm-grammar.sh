@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Copies this package into Shopify/liquid-tm-grammar and opens a pull request there.
+# Copies the built grammar into Shopify/liquid-tm-grammar and opens a pull request there.
 #
 # Usage: copy-to-liquid-tm-grammar.sh [--dry-run] [<commit>]
 #
@@ -8,7 +8,8 @@
 # version is on GitHub main. <commit> is the theme-tools commit to copy (HEAD by default). The
 # script copies the files that the commit holds, not the working tree.
 #
-# Shopify/liquid-tm-grammar keeps its own .github/ and yarn.lock. The copy leaves this script out.
+# Shopify/liquid-tm-grammar holds only what GitHub Linguist reads: the built grammars, their
+# licenses, and a README that points to this package. The copy replaces everything else there.
 #
 # --dry-run copies into a fresh clone and prints the change, the commit message and the pull
 # request. It commits, pushes and opens nothing.
@@ -17,8 +18,7 @@ set -euo pipefail
 
 readonly TARGET_REPO="Shopify/liquid-tm-grammar"
 readonly SOURCE_REPO="Shopify/theme-tools"
-KEPT_IN_TARGET=(".github" "yarn.lock")
-LEFT_OUT_OF_COPY=("scripts/copy-to-liquid-tm-grammar.sh")
+COPIED_FILES=("grammars" "LICENSE.md" "ThirdPartyNotices.txt")
 workdir=""
 
 main() {
@@ -71,7 +71,7 @@ main() {
     gh repo clone "$TARGET_REPO" "$target" -- --quiet
   fi
 
-  copy_package "$source" "$commit" "$prefix" "$target"
+  copy_grammar "$source" "$commit" "$prefix" "$target" "$version"
 
   if git -C "$target" diff --cached --quiet; then
     echo "$TARGET_REPO already has the grammar of $SOURCE_REPO@${commit:0:12}. Nothing to copy."
@@ -99,31 +99,32 @@ usage() {
   sed -n '3,14s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"
 }
 
-# Replaces the target's files with the package's files at the commit, and stages the result.
-copy_package() {
-  local source="$1" commit="$2" prefix="$3" target="$4"
-  local path
-  local excludes=()
+# Replaces the target's files with the built grammar at the commit and a README, and stages them.
+copy_grammar() {
+  local source="$1" commit="$2" prefix="$3" target="$4" version="$5"
 
-  for path in "${KEPT_IN_TARGET[@]}"; do
-    excludes+=(":(exclude)$path")
-  done
-  git -C "$target" rm -r --quiet -- . "${excludes[@]}"
-  git -C "$source" archive --format=tar "$commit:$prefix" | tar -x -C "$target"
-
-  for path in "${LEFT_OUT_OF_COPY[@]}"; do
-    rm -f "$target/$path"
-    rmdir "$(dirname "$target/$path")" 2>/dev/null || true
-  done
-
-  for path in "${KEPT_IN_TARGET[@]}"; do
-    rm -rf "${target:?}/$path"
-    if git -C "$target" cat-file -e "HEAD:$path" 2>/dev/null; then
-      git -C "$target" checkout --quiet HEAD -- "$path"
-    fi
-  done
-
+  git -C "$target" rm -r --quiet --ignore-unmatch -- .
+  git -C "$source" archive --format=tar "$commit:$prefix" -- "${COPIED_FILES[@]}" | tar -x -C "$target"
+  readme "$prefix" "$version" >"$target/README.md"
   git -C "$target" add -A
+}
+
+readme() {
+  local prefix="$1" version="$2"
+  cat <<EOF
+# Shopify Liquid TextMate grammar
+
+This repository holds the built TextMate grammar that [GitHub Linguist](https://github.com/github-linguist/linguist) uses to highlight Liquid.
+
+Its source is [\`$prefix\`](https://github.com/$SOURCE_REPO/tree/main/$prefix) in [$SOURCE_REPO](https://github.com/$SOURCE_REPO). Report bugs and ask for changes in the [$SOURCE_REPO issues](https://github.com/$SOURCE_REPO/issues).
+
+| File | Scope |
+| --- | --- |
+| \`grammars/liquid.tmLanguage.json\` | \`text.html.liquid\` |
+| \`grammars/liquid-injection.tmLanguage.json\` | \`liquid.injection\` |
+
+These files are version $version of the grammar.
+EOF
 }
 
 # A release is on GitHub when its commit is on main. A dry run only warns.
@@ -161,7 +162,7 @@ pull_request_body() {
   cat <<EOF
 This pull request copies the Liquid grammar, version $version, from [\`$prefix\` in $SOURCE_REPO](https://github.com/$SOURCE_REPO/tree/$commit/$prefix) at $SOURCE_REPO@${commit:0:12}.
 
-The grammar's source is \`$prefix\` in $SOURCE_REPO. This repository keeps a copy of it.
+The grammar's source is \`$prefix\` in $SOURCE_REPO. This repository keeps the built grammar for GitHub Linguist.
 EOF
 }
 

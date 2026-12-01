@@ -12,7 +12,7 @@ This document explains how to change the Liquid syntax highlighting grammar and 
 
 The source of the grammar is [`packages/liquid-tm-grammar`](https://github.com/Shopify/theme-tools/tree/main/packages/liquid-tm-grammar) in [Shopify/theme-tools](https://github.com/Shopify/theme-tools). The Shopify Liquid VS Code extension in that repository bundles it.
 
-[Shopify/liquid-tm-grammar](https://github.com/Shopify/liquid-tm-grammar) keeps a copy of the grammar, which is updated after Theme Tools releases a new version of it. Shopify/theme-tools is a read-only mirror of Shopify's monorepo, so report a bug or ask for a change in its [issues](https://github.com/Shopify/theme-tools/issues). The steps below build and test the grammar in a clone of Shopify/theme-tools.
+[Shopify/liquid-tm-grammar](https://github.com/Shopify/liquid-tm-grammar) keeps the built grammar that GitHub Linguist uses, and is updated after Theme Tools releases a new version of it. Shopify/theme-tools is a read-only mirror of Shopify's monorepo, so report a bug or ask for a change in its [issues](https://github.com/Shopify/theme-tools/issues). The steps below build and test the grammar in a clone of Shopify/theme-tools.
 
 ## Overview
 
