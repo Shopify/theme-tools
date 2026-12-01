@@ -79,7 +79,7 @@ jobs:
           version: pnpm release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_CONFIG_PROVENANCE: true
+          PNPM_CONFIG_PROVENANCE: true
 
       - name: Clear GitHub credentials before marketplace publish
         run: rm -f "$HOME/.netrc"

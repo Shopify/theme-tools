@@ -64,18 +64,5 @@
     "webpack-cli": "^5.0.0",
     "webpack-dev-server": "^5.2.6"
   },
-  "packageManager": "pnpm@10.16.1",
-  "pnpm": {
-    "overrides": {
-      "@playwright/browser-chromium": "1.65.1",
-      "playwright": "1.65.1",
-      "playwright-core": "1.65.1"
-    },
-    "onlyBuiltDependencies": [
-      "@playwright/browser-chromium",
-      "@vscode/vsce-sign",
-      "esbuild",
-      "keytar"
-    ]
-  }
+  "packageManager": "pnpm@11.28.11"
 }

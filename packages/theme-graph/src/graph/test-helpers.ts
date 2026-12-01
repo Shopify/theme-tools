@@ -1,5 +1,6 @@
 import {
   AbstractFileSystem,
+  FileType,
   LiquidSourceCode,
   memoize,
   path as pathUtils,
@@ -7,7 +8,7 @@ import {
   ThemeBlockSchema,
   toSchema,
 } from '@shopify/theme-check-common';
-import { NodeFileSystem } from '@shopify/theme-check-node';
+import fs from 'node:fs/promises';
 import { vi } from 'vitest';
 import { URI } from 'vscode-uri';
 import { getWebComponentMap } from '../getWebComponentMap';
@@ -24,10 +25,13 @@ export function makeGetSourceCode(fs: AbstractFileSystem) {
 export const fixturesRoot = pathUtils.join(URI.file(__dirname), ...'../../fixtures'.split('/'));
 export const skeleton = pathUtils.join(fixturesRoot, 'skeleton');
 
-export async function getDependencies(rootUri: string, fs: AbstractFileSystem = NodeFileSystem) {
-  const getSourceCode = makeGetSourceCode(fs);
+export async function getDependencies(
+  rootUri: string,
+  fileSystem: AbstractFileSystem = NodeFileSystem,
+) {
+  const getSourceCode = makeGetSourceCode(fileSystem);
   const deps = {
-    fs,
+    fs: fileSystem,
     getSectionSchema: memoize(async (name: string) => {
       const uri = pathUtils.join(rootUri, 'sections', `${name}.liquid`);
       const sourceCode = (await getSourceCode(uri)) as LiquidSourceCode;
@@ -55,3 +59,27 @@ export function mockImpl(obj: any, method: any, callback: any) {
     return callback(original, ...arguments);
   });
 }
+
+// A copy of @shopify/theme-check-node's NodeFileSystem. Importing that package here would make
+// it a dependency of theme-graph, which it depends on, and pnpm refuses to order a cycle.
+const NodeFileSystem: AbstractFileSystem = {
+  async readFile(uri) {
+    return fs.readFile(pathUtils.fsPath(uri), 'utf8');
+  },
+
+  async readDirectory(uri) {
+    const files = await fs.readdir(pathUtils.fsPath(uri), { withFileTypes: true });
+    return files.map((file) => [
+      pathUtils.join(uri, file.name),
+      file.isDirectory() ? FileType.Directory : FileType.File,
+    ]);
+  },
+
+  async stat(uri) {
+    const stats = await fs.stat(pathUtils.fsPath(uri));
+    return {
+      type: stats.isDirectory() ? FileType.Directory : FileType.File,
+      size: stats.size,
+    };
+  },
+};
