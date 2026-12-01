@@ -20,6 +20,7 @@ We welcome contributions to the Shopify Theme Tools repository. If you'd like to
 For more information, you may check with the following places:
 - [Code of conduct](./code-of-conduct.md)
 - [Contributing](./contributing.md)
+- [Review guidelines](./review-guidelines.md)
 
 For all other questions please contact the Shopify Theme Code Tools team.
 

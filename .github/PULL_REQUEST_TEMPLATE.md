@@ -22,6 +22,7 @@
 
 <!-- Check changes -->
 - [ ] This PR includes a new checks or changes the configuration of a check
+  - [ ] It follows the [review guidelines for new checks](https://github.com/Shopify/theme-tools/blob/main/docs/review-guidelines.md#new-checks)
   - [ ] I included a minor bump `changeset`
   - [ ] I ran `pnpm build` and committed the updated configuration files
     <!-- It might be that a check doesn't make sense in a theme-app-extension context -->
