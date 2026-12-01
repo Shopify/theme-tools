@@ -42,27 +42,21 @@ Visual Studio Code only lets you debug _extensions_, so you test the grammar wit
 
 ### Visual development
 
-1. In a terminal, at the root of `theme-tools`, start the YAML to JSON watcher:
+1. Open the `theme-tools` folder in VS Code.
 
-   ```sh
-   pnpm --filter @shopify/liquid-tm-grammar dev
-   ```
+2. Press `F5` (or Run > Start Debugging), with the `Debug Node Extension` launch configuration.
 
-2. Open the `theme-tools` folder in VS Code.
+   Its build turns the grammar's YAML into `packages/liquid-tm-grammar/grammars/*.tmLanguage.json`, then copies those files into the extension's `dist/grammars`.
 
-3. Press `F5` (or Run > Start Debugging), with the `Debug Node Extension` launch configuration.
+3. In the `[Extension Development Host]` window, open the `packages/liquid-tm-grammar/tests/cases` folder. Open any `*.liquid` file.
 
-   Its build copies `packages/liquid-tm-grammar/grammars` into the extension's `dist/grammars`.
+4. In the other window, change any of the grammar's YAML files.
 
-4. In the `[Extension Development Host]` window, open the `packages/liquid-tm-grammar/tests/cases` folder. Open any `*.liquid` file.
-
-5. In the other window, change any of the grammar's YAML files. The watcher rebuilds the JSON files.
-
-6. Restart the debug session (`⇧⌘F5`, or Run > Restart Debugging), so that the build copies the new JSON files.
+5. Restart the debug session (`⇧⌘F5`, or Run > Restart Debugging), so that the build runs again.
 
    You should see the result of your changes in the `[Extension Development Host]` window.
 
-7. Repeat steps 5 and 6 until satisfied.
+6. Repeat steps 4 and 5 until satisfied.
 
 It is highly recommended you setup [VS Code's Scope inspector](https://code.visualstudio.com/api/language-extensions/syntax-highlight-guide#scope-inspector). This will greatly help you debug your changes.
 
