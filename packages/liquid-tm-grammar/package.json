@@ -13,7 +13,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Shopify/liquid-tm-grammar.git"
+    "url": "git+https://github.com/Shopify/theme-tools.git",
+    "directory": "packages/liquid-tm-grammar"
   },
   "keywords": [
     "syntax-highlighting"
@@ -21,9 +22,9 @@
   "author": "Shopify",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/Shopify/liquid-tm-grammar/issues"
+    "url": "https://github.com/Shopify/theme-tools/issues"
   },
-  "homepage": "https://github.com/Shopify/liquid-tm-grammar#readme",
+  "homepage": "https://github.com/Shopify/theme-tools/tree/main/packages/liquid-tm-grammar#readme",
   "devDependencies": {
     "chai": "^4.3.6",
     "copyfiles": "^2.3.0",
