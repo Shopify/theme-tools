@@ -7,3 +7,5 @@ theme-check-vscode*.vsix
 .envrc
 out
 .tmp/
+# The old grammar submodule's folder, left behind in older clones
+/syntaxes/

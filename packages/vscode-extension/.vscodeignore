@@ -14,3 +14,7 @@ RELEASING.md
 webpack.config.js
 theme-check-vscode*.vsix
 yarn.lock
+
+# Clones from before the grammar moved to packages/liquid-tm-grammar can
+# still have the old submodule's folder here.
+syntaxes/
