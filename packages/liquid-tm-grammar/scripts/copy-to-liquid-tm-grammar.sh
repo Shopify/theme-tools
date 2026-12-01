@@ -8,8 +8,9 @@
 # version is on GitHub main. <commit> is the theme-tools commit to copy (HEAD by default). The
 # script copies the files that the commit holds, not the working tree.
 #
-# Shopify/liquid-tm-grammar holds only what GitHub Linguist reads: the built grammars, their
-# licenses, and a README that points to this package. The copy replaces everything else there.
+# Shopify/liquid-tm-grammar holds what GitHub Linguist reads: the built grammars, their licenses,
+# and a README that points to this package. It also keeps its own .github/, which closes pull
+# requests from forks. The copy replaces everything else there.
 #
 # --dry-run copies into a fresh clone and prints the change, the commit message and the pull
 # request. It commits, pushes and opens nothing.
@@ -19,6 +20,7 @@ set -euo pipefail
 readonly TARGET_REPO="Shopify/liquid-tm-grammar"
 readonly SOURCE_REPO="Shopify/theme-tools"
 COPIED_FILES=("grammars" "LICENSE.md" "ThirdPartyNotices.txt")
+KEPT_IN_TARGET=".github"
 workdir=""
 
 main() {
@@ -103,7 +105,7 @@ usage() {
 copy_grammar() {
   local source="$1" commit="$2" prefix="$3" target="$4" version="$5"
 
-  git -C "$target" rm -r --quiet --ignore-unmatch -- .
+  git -C "$target" rm -r --quiet --ignore-unmatch -- . ":(exclude)$KEPT_IN_TARGET"
   git -C "$source" archive --format=tar "$commit:$prefix" -- "${COPIED_FILES[@]}" | tar -x -C "$target"
   readme "$prefix" "$version" >"$target/README.md"
   git -C "$target" add -A
