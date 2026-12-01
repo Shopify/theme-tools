@@ -1,5 +1,11 @@
 # @shopify/prettier-plugin-liquid
 
+## 1.11.8
+
+### Patch Changes
+
+- Point the README at the Shopify/theme-tools issues, since the repository no longer accepts pull requests
+
 ## 1.11.7
 
 ### Patch Changes

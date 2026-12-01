@@ -1,5 +1,13 @@
 ## theme-check-vscode
 
+## 3.12.1
+
+### Patch Changes
+
+- Patch bump because it depends on @shopify/prettier-plugin-liquid
+- Updated dependencies
+  - @shopify/prettier-plugin-liquid@1.11.8
+
 ## 3.12.0
 
 ### Minor Changes
