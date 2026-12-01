@@ -3,35 +3,30 @@
   "version": "0.1.0",
   "private": true,
   "description": "Shopify Liquid TextMate Grammar for Syntax Highlighting",
-  "main": "liquid.tmLanguage",
-  "scripts": {
-    "build": "node build/index.js",
-    "dev": "node build/watch.js",
-    "test": "mocha --full-trace tests/test.js",
-    "test:accept": "copyfiles -u 2 \"tests/generated/*\" tests/baselines",
-    "test:diff": "git diff --no-index -- tests/baselines/ tests/generated/"
-  },
+  "author": "Shopify",
+  "license": "MIT",
+  "homepage": "https://github.com/Shopify/theme-tools/tree/main/packages/liquid-tm-grammar#readme",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Shopify/theme-tools.git",
     "directory": "packages/liquid-tm-grammar"
   },
-  "keywords": [
-    "syntax-highlighting"
-  ],
-  "author": "Shopify",
-  "license": "MIT",
   "bugs": {
     "url": "https://github.com/Shopify/theme-tools/issues"
   },
-  "homepage": "https://github.com/Shopify/theme-tools/tree/main/packages/liquid-tm-grammar#readme",
+  "keywords": [
+    "syntax-highlighting"
+  ],
+  "scripts": {
+    "build": "ts-node --transpile-only src/build.ts",
+    "build:ci": "pnpm build",
+    "dev": "ts-node --transpile-only src/watch.ts",
+    "type-check": "tsc --noEmit"
+  },
   "devDependencies": {
-    "chai": "^4.3.6",
-    "copyfiles": "^2.3.0",
-    "cross-env": "^5.1.1",
-    "js-yaml": "^4.1.0",
-    "mocha": "^9.2.0",
+    "@types/node": "^22.18.8",
+    "vscode-oniguruma": "^2.0.1",
     "vscode-textmate": "^9.3.2",
-    "vscode-oniguruma": "^2.0.1"
+    "yaml": "^2.8.3"
   }
 }

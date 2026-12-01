@@ -20,6 +20,13 @@ Much like [microsoft/TypeScript-TmLanguage](https://github.com/microsoft/TypeScr
 
 The `grammars/*.tmLanguage.json` files are _generated_ by the build from the YAML files and are _not_ maintained manually. Commit them with the YAML change that produced them.
 
+| Path | What it holds |
+| --- | --- |
+| `base-syntax.yml`, `liquid.yml`, `liquid-injection.yml`, `liquid/*.yml` | The grammar's source |
+| `src/build.ts` | The build, which turns the YAML into `grammars/*.tmLanguage.json` |
+| `grammars/` | The built grammars. The VS Code extension bundles them, and GitHub Linguist reads them from Shopify/liquid-tm-grammar. |
+| `tests/` | The test cases, their baselines, and the grammars of the languages that Liquid embeds |
+
 ## Testing in Visual Studio Code
 
 ### Setup
@@ -62,43 +69,37 @@ It is highly recommended you setup [VS Code's Scope inspector](https://code.visu
 
 ### Unit Testing
 
-Turns out this is kind of hard to test. The folks at Microsoft have a text-based workflow that involves committing "baseline" outputs for a series of files. We're doing the same here.
+The tests follow the baseline workflow of [microsoft/TypeScript-TmLanguage](https://github.com/microsoft/TypeScript-TmLanguage). Each file in `tests/cases` has a baseline in `tests/baselines` that lists every token of the file and its scopes. The tests tokenize each case with the built grammar and compare the result with its baseline. They also check that `grammars/*.tmLanguage.json` matches the YAML.
 
 Run these commands at the root of `theme-tools`.
 
 1. Make changes to any of the YAML files.
 
-2. Build the JSON files and generate new traces:
+2. Build the JSON files and run the tests:
 
    ```sh
    pnpm --filter @shopify/liquid-tm-grammar build
-   pnpm --filter @shopify/liquid-tm-grammar test
+   pnpm vitest packages/liquid-tm-grammar
    ```
 
-   The tests compare the traces in `packages/liquid-tm-grammar/tests/generated/*.baseline.txt` with the accepted baselines in `packages/liquid-tm-grammar/tests/baselines`.
+   Vitest prints the difference between each changed result and its baseline.
 
-3. Look at the diff between your changes and the accepted baselines:
+3. Repeat steps 1 and 2 until satisfied.
 
-   ```sh
-   pnpm --filter @shopify/liquid-tm-grammar test:diff
-   ```
-
-4. Repeat steps 1 to 3 until satisfied.
-
-5. Accept and commit the changes as the new baselines:
+4. Accept the new results as the baselines, and commit them with the JSON files:
 
    ```sh
-   pnpm --filter @shopify/liquid-tm-grammar test:accept
+   pnpm vitest run packages/liquid-tm-grammar -u
    git add packages/liquid-tm-grammar/tests/baselines packages/liquid-tm-grammar/grammars
    ```
 
-6. Add a changeset for `@shopify/liquid-tm-grammar` and `theme-check-vscode` that describes the highlighting change, so that the next release ships it:
+5. Add a changeset for `@shopify/liquid-tm-grammar` and `theme-check-vscode` that describes the highlighting change, so that the next release ships it:
 
    ```sh
    pnpm changeset add
    ```
 
-To add a test, add a `*.liquid` file to `packages/liquid-tm-grammar/tests/cases`, then run the tests. They fail for a case that has no baseline yet. Check its trace in `tests/generated`, then accept it as the new baseline.
+To add a test, add a `*.liquid` file to `packages/liquid-tm-grammar/tests/cases` and run the tests. Vitest writes the new case's baseline. Check it before you commit it. In CI, a case without a baseline fails.
 
 ## Helpful Resources
 

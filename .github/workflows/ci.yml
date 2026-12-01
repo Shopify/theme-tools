@@ -48,9 +48,6 @@ jobs:
           pnpm rust:checks-meta
           git diff --exit-code -- crates/theme-check/src/node/checks-meta.json
 
-      - name: Check that the Liquid grammar's JSON is built from its YAML
-        run: git diff --exit-code -- packages/liquid-tm-grammar/grammars
-
   rust:
     runs-on: ubuntu-latest
     name: Rust
@@ -140,9 +137,6 @@ jobs:
 
       - name: Run the unit tests
         run: pnpm test
-
-      - name: Run the Liquid grammar tests
-        run: pnpm --filter @shopify/liquid-tm-grammar test
 
       - name: Run the prettier2 unit tests
         run: pnpm --dir packages/prettier-plugin-liquid test
