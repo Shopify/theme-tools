@@ -46,7 +46,7 @@ This section is intended for internal folks.
 
 2. Make your PR
 
-3. [Create a patch release](https://vault.shopify.io/teams/2493/pages/Releasing~FkHb.md#creating-a-new-patch-version) if [the next minor release](https://vault.shopify.io/teams/2493/pages/Releasing~FkHb.md#release-schedule) is more than one week away
+3. Ask for a patch release of the Shopify CLI if its next minor release is more than one week away
 
 ## Release Orchestrator FAQ
 ### What does this project do?
