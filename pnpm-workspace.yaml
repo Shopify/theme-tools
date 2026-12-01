@@ -9,3 +9,14 @@ packages:
   - packages/theme-graph
   - packages/theme-language-server-*
   - packages/vscode-extension
+
+overrides:
+  '@playwright/browser-chromium': 1.65.1
+  playwright: 1.65.1
+  playwright-core: 1.65.1
+
+allowBuilds:
+  '@playwright/browser-chromium': true
+  '@vscode/vsce-sign': true
+  esbuild: true
+  keytar: true
