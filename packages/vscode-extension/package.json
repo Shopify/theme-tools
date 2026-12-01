@@ -30,24 +30,22 @@
   "icon": "images/shopify_glyph.png",
   "scripts": {
     "build": "pnpm build:ci",
-    "build:ci": "pnpm build:extension && pnpm build:language-config && pnpm build:syntax",
+    "build:ci": "pnpm build:syntax && pnpm build:extension && pnpm build:language-config",
     "build:extension": "webpack --mode production",
     "build:extension:dev": "webpack --mode development",
     "build:language-config": "ts-node scripts/make-language-configuration.ts",
-    "build:syntax": "pnpm --dir ./syntaxes --ignore-workspace build",
+    "build:syntax": "pnpm --filter @shopify/liquid-tm-grammar build",
     "build:ts": "true",
     "dev": "rimraf dist && pnpm dev:watch",
     "dev:build": "webpack --mode development",
-    "dev:syntax": "pnpm --dir ./syntaxes --ignore-workspace dev",
+    "dev:syntax": "pnpm --filter @shopify/liquid-tm-grammar dev",
     "dev:watch": "webpack --mode development --watch",
     "dev:web": "pnpm build && vscode-test-web --permission=clipboard-read --permission=clipboard-write --browserType=chromium --extensionDevelopmentPath=.",
     "format": "prettier --write 'src/**/*.{ts,js}'",
     "format:check": "prettier --check 'src/**/*.{js,ts}'",
     "lint": "eslint src --ext ts",
     "package": "vsce package --no-dependencies $npm_package_version",
-    "postinstall": "pnpm --dir ./syntaxes --ignore-workspace install --no-lockfile",
     "prebuild": "rimraf dist language-configuration.json",
-    "preinstall": "sh scripts/fetch-syntaxes.sh",
     "pretest": "pnpm dev:build && pnpm lint",
     "publish:vsce": "vsce publish --no-dependencies $npm_package_version",
     "publish:ovsx": "ovsx publish --no-dependencies",
@@ -65,6 +63,7 @@
   },
   "dependencies": {
     "@shopify/liquid-html-parser": "workspace:^2.12.3",
+    "@shopify/liquid-tm-grammar": "workspace:^0.1.0",
     "@shopify/prettier-plugin-liquid": "workspace:^1.11.7",
     "@shopify/theme-check-common": "workspace:^4.1.0",
     "@shopify/theme-language-server-browser": "workspace:^3.1.0",
@@ -271,14 +270,14 @@
       {
         "language": "liquid",
         "scopeName": "text.html.liquid",
-        "path": "./syntaxes/grammars/liquid.tmLanguage.json",
+        "path": "./dist/grammars/liquid.tmLanguage.json",
         "embeddedLanguages": {
           "meta.embedded.block.css": "css",
           "meta.embedded.block.js": "javascript"
         }
       },
       {
-        "path": "./syntaxes/grammars/liquid-injection.tmLanguage.json",
+        "path": "./dist/grammars/liquid-injection.tmLanguage.json",
         "scopeName": "liquid.injection",
         "embeddedLanguages": {
           "meta.object.liquid": "liquid",

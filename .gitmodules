@@ -1,3 +1,0 @@
-[submodule "syntaxes"]
-	path = packages/vscode-extension/syntaxes
-	url = git@github.com:Shopify/liquid-tm-grammar.git

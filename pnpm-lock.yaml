@@ -36,7 +36,7 @@ importers:
         version: 9.5.0(typescript@5.9.3)(webpack@5.94.0)
       ts-node:
         specifier: ^10.9.1
-        version: 10.9.1(@types/node@26.1.1)(typescript@5.9.3)
+        version: 10.9.1(@types/node@22.18.8)(typescript@5.9.3)
       tsconfig-paths-webpack-plugin:
         specifier: ^4.1.0
         version: 4.1.0
@@ -45,10 +45,10 @@ importers:
         version: 5.9.3
       vite:
         specifier: ^6.4.5
-        version: 6.4.5(@types/node@26.1.1)(terser@5.37.0)(yaml@2.8.3)
+        version: 6.4.5(@types/node@22.18.8)(terser@5.37.0)(yaml@2.8.3)
       vitest:
         specifier: ^4.1.11
-        version: 4.1.11(@types/node@26.1.1)(jsdom@22.1.0(supports-color@8.1.1))(vite@6.4.5(@types/node@26.1.1)(terser@5.37.0)(yaml@2.8.3))
+        version: 4.1.11(@types/node@22.18.8)(jsdom@22.1.0(supports-color@8.1.1))(vite@6.4.5(@types/node@22.18.8)(terser@5.37.0)(yaml@2.8.3))
       vscode-languageserver-protocol:
         specifier: ^3.17.3
         version: 3.17.3
@@ -150,6 +150,21 @@ importers:
       yaml:
         specifier: ^2.8.3
         version: 2.8.3
+
+  packages/liquid-tm-grammar:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.18.8
+        version: 22.18.8
+      vscode-oniguruma:
+        specifier: ^2.0.1
+        version: 2.0.1
+      vscode-textmate:
+        specifier: ^9.3.2
+        version: 9.3.2
+      yaml:
+        specifier: ^2.8.3
+        version: 2.9.1
 
   packages/prettier-plugin-liquid:
     dependencies:
@@ -412,6 +427,9 @@ importers:
       '@shopify/liquid-html-parser':
         specifier: workspace:^2.12.3
         version: link:../liquid-html-parser
+      '@shopify/liquid-tm-grammar':
+        specifier: workspace:^0.1.0
+        version: link:../liquid-tm-grammar
       '@shopify/prettier-plugin-liquid':
         specifier: workspace:^1.11.7
         version: link:../prettier-plugin-liquid
@@ -1553,9 +1571,6 @@ packages:
 
   '@types/node@22.18.8':
     resolution: {integrity: sha512-pAZSHMiagDR7cARo/cch1f3rXy0AEXwsVsVH09FcyeJVAzCnGgmYis7P3JidtTUjyadhTeSo8TgRPswstghDaw==, tarball: https://registry.npmjs.org/@types/node/-/node-22.18.8.tgz}
-
-  '@types/node@26.1.1':
-    resolution: {integrity: sha512-nxAkRSVkN1Y0JC1W8ky/fTfkGsMmcrRsbx+3XoZE+rMOX71kLYTV7fLXpqud1GpbpP5TuffXFqfX7fH2GgZREw==, tarball: https://registry.npmjs.org/@types/node/-/node-26.1.1.tgz}
 
   '@types/normalize-package-data@2.4.4':
     resolution: {integrity: sha512-37i+OaWTh9qeK4LSHPsyRC7NahnGotNuZvjLSgcPzblpHB3rrCJxAOgI5gCdKm7coonsaX1Of0ILiTcnZjbfxA==, tarball: https://registry.npmjs.org/@types/normalize-package-data/-/normalize-package-data-2.4.4.tgz}
@@ -4634,9 +4649,6 @@ packages:
   undici-types@6.21.0:
     resolution: {integrity: sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==, tarball: https://registry.npmjs.org/undici-types/-/undici-types-6.21.0.tgz}
 
-  undici-types@8.3.0:
-    resolution: {integrity: sha512-j375ScV60dom+YkPFIfTLcOiPxkN/buHz5GobjLhixFuANaNs3C9l4GmrWqejgXWJ7BbJcFYpTEUkS1Ge8bpZQ==, tarball: https://registry.npmjs.org/undici-types/-/undici-types-8.3.0.tgz}
-
   unicorn-magic@0.1.0:
     resolution: {integrity: sha512-lRfVq8fE8gz6QMBuDM6a+LO3IAzTi05H6gCVaUpir2E1Rwpo4ZUog45KpNXKC/Mn3Yb9UDuHumeFTo9iV/D9FQ==, tarball: https://registry.npmjs.org/unicorn-magic/-/unicorn-magic-0.1.0.tgz}
     engines: {node: '>=18'}
@@ -4818,10 +4830,16 @@ packages:
     resolution: {integrity: sha512-eUt8f1z2N2IEUDBsKaNapkz7jl5QpskN2Y0G01T/ItMxBxw1fJwvtySGB9QMecatne8jFIWJGWI61dWjyTLQsw==, tarball: https://registry.npmjs.org/vscode-languageserver/-/vscode-languageserver-8.1.0.tgz}
     hasBin: true
 
+  vscode-oniguruma@2.0.1:
+    resolution: {integrity: sha512-poJU8iHIWnC3vgphJnrLZyI3YdqRlR27xzqDmpPXYzA93R4Gk8z7T6oqDzDoHjoikA2aS82crdXFkjELCdJsjQ==, tarball: https://registry.npmjs.org/vscode-oniguruma/-/vscode-oniguruma-2.0.1.tgz}
+
   vscode-test@1.6.1:
     resolution: {integrity: sha512-086q88T2ca1k95mUzffvbzb7esqQNvJgiwY4h29ukPhFo8u+vXOOmelUoU5EQUHs3Of8+JuQ3oGdbVCqaxuTXA==, tarball: https://registry.npmjs.org/vscode-test/-/vscode-test-1.6.1.tgz}
     engines: {node: '>=8.9.3'}
     deprecated: This package has been renamed to @vscode/test-electron, please update to the new name
+
+  vscode-textmate@9.3.2:
+    resolution: {integrity: sha512-n2uGbUcrjhUEBH16uGA0TvUfhWwliFZ1e3+pTjrkim1Mt7ydB41lV08aUvsi70OlzDWp6X7Bx3w/x3fAXIsN0Q==, tarball: https://registry.npmjs.org/vscode-textmate/-/vscode-textmate-9.3.2.tgz}
 
   vscode-uri@3.1.0:
     resolution: {integrity: sha512-/BpdSx+yCQGnCvecbyXdxHDkuk55/G3xwnC0GqY4gmQ3j+A+g8kzzgB4Nk/SINjqn6+waqw3EgbVF2QKExkRxQ==, tarball: https://registry.npmjs.org/vscode-uri/-/vscode-uri-3.1.0.tgz}
@@ -6164,10 +6182,6 @@ snapshots:
     dependencies:
       undici-types: 6.21.0
 
-  '@types/node@26.1.1':
-    dependencies:
-      undici-types: 8.3.0
-
   '@types/normalize-package-data@2.4.4': {}
 
   '@types/postcss-safe-parser@5.0.4':
@@ -6327,13 +6341,13 @@ snapshots:
       chai: 6.2.2
       tinyrainbow: 3.1.1
 
-  '@vitest/mocker@4.1.11(vite@6.4.5(@types/node@26.1.1)(terser@5.37.0)(yaml@2.8.3))':
+  '@vitest/mocker@4.1.11(vite@6.4.5(@types/node@22.18.8)(terser@5.37.0)(yaml@2.8.3))':
     dependencies:
       '@vitest/spy': 4.1.11
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 6.4.5(@types/node@26.1.1)(terser@5.37.0)(yaml@2.8.3)
+      vite: 6.4.5(@types/node@22.18.8)(terser@5.37.0)(yaml@2.8.3)
 
   '@vitest/pretty-format@4.1.0':
     dependencies:
@@ -8134,7 +8148,7 @@ snapshots:
 
   jest-worker@27.5.1:
     dependencies:
-      '@types/node': 26.1.1
+      '@types/node': 22.18.8
       merge-stream: 2.0.0
       supports-color: 8.1.1
 
@@ -9549,14 +9563,14 @@ snapshots:
       typescript: 5.9.3
       webpack: 5.94.0(esbuild@0.25.12)(webpack-cli@5.1.4)
 
-  ts-node@10.9.1(@types/node@26.1.1)(typescript@5.9.3):
+  ts-node@10.9.1(@types/node@22.18.8)(typescript@5.9.3):
     dependencies:
       '@cspotcode/source-map-support': 0.8.1
       '@tsconfig/node10': 1.0.9
       '@tsconfig/node12': 1.0.11
       '@tsconfig/node14': 1.0.3
       '@tsconfig/node16': 1.0.4
-      '@types/node': 26.1.1
+      '@types/node': 22.18.8
       acorn: 8.14.1
       acorn-walk: 8.3.4
       arg: 4.1.3
@@ -9645,8 +9659,6 @@ snapshots:
 
   undici-types@6.21.0: {}
 
-  undici-types@8.3.0: {}
-
   unicorn-magic@0.1.0: {}
 
   unicorn-magic@0.3.0: {}
@@ -9714,7 +9726,7 @@ snapshots:
 
   version-range@4.14.0: {}
 
-  vite@6.4.5(@types/node@26.1.1)(terser@5.37.0)(yaml@2.8.3):
+  vite@6.4.5(@types/node@22.18.8)(terser@5.37.0)(yaml@2.8.3):
     dependencies:
       esbuild: 0.25.12
       fdir: 6.5.0(picomatch@4.0.7)
@@ -9723,15 +9735,15 @@ snapshots:
       rollup: 4.67.4
       tinyglobby: 0.2.17
     optionalDependencies:
-      '@types/node': 26.1.1
+      '@types/node': 22.18.8
       fsevents: 2.3.3
       terser: 5.37.0
       yaml: 2.8.3
 
-  vitest@4.1.11(@types/node@26.1.1)(jsdom@22.1.0(supports-color@8.1.1))(vite@6.4.5(@types/node@26.1.1)(terser@5.37.0)(yaml@2.8.3)):
+  vitest@4.1.11(@types/node@22.18.8)(jsdom@22.1.0(supports-color@8.1.1))(vite@6.4.5(@types/node@22.18.8)(terser@5.37.0)(yaml@2.8.3)):
     dependencies:
       '@vitest/expect': 4.1.11
-      '@vitest/mocker': 4.1.11(vite@6.4.5(@types/node@26.1.1)(terser@5.37.0)(yaml@2.8.3))
+      '@vitest/mocker': 4.1.11(vite@6.4.5(@types/node@22.18.8)(terser@5.37.0)(yaml@2.8.3))
       '@vitest/pretty-format': 4.1.11
       '@vitest/runner': 4.1.11
       '@vitest/snapshot': 4.1.11
@@ -9748,10 +9760,10 @@ snapshots:
       tinyexec: 1.3.1
       tinyglobby: 0.2.17
       tinyrainbow: 3.1.1
-      vite: 6.4.5(@types/node@26.1.1)(terser@5.37.0)(yaml@2.8.3)
+      vite: 6.4.5(@types/node@22.18.8)(terser@5.37.0)(yaml@2.8.3)
       why-is-node-running: 2.3.0
     optionalDependencies:
-      '@types/node': 26.1.1
+      '@types/node': 22.18.8
       jsdom: 22.1.0(supports-color@8.1.1)
     transitivePeerDependencies:
       - msw
@@ -9794,6 +9806,8 @@ snapshots:
     dependencies:
       vscode-languageserver-protocol: 3.17.3
 
+  vscode-oniguruma@2.0.1: {}
+
   vscode-test@1.6.1(supports-color@8.1.1):
     dependencies:
       http-proxy-agent: 4.0.1(supports-color@8.1.1)
@@ -9802,6 +9816,8 @@ snapshots:
       unzipper: 0.10.14
     transitivePeerDependencies:
       - supports-color
+
+  vscode-textmate@9.3.2: {}
 
   vscode-uri@3.1.0: {}
 

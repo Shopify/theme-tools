@@ -10,8 +10,14 @@
       "problemMatcher": "$ts-checker-webpack",
       "dependsOn": [
         "theme check build",
-        "language-config"
+        "language-config",
+        "liquid grammar"
       ],
+    },
+    {
+      "label": "liquid grammar",
+      "type": "shell",
+      "command": "pnpm --filter @shopify/liquid-tm-grammar build"
     },
     {
       "label": "language-config",

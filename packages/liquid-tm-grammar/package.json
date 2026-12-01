@@ -1,0 +1,33 @@
+{
+  "name": "@shopify/liquid-tm-grammar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shopify Liquid TextMate Grammar for Syntax Highlighting",
+  "author": "Shopify",
+  "license": "MIT",
+  "homepage": "https://github.com/Shopify/theme-tools/tree/main/packages/liquid-tm-grammar#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Shopify/theme-tools.git",
+    "directory": "packages/liquid-tm-grammar"
+  },
+  "bugs": {
+    "url": "https://github.com/Shopify/theme-tools/issues"
+  },
+  "keywords": [
+    "syntax-highlighting"
+  ],
+  "scripts": {
+    "build": "pnpm build:ts && node dist/build.js",
+    "build:ci": "pnpm build",
+    "build:ts": "tsc -p tsconfig.build.json",
+    "dev": "pnpm build:ts && node dist/watch.js",
+    "type-check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.8",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.3.2",
+    "yaml": "^2.8.3"
+  }
+}

@@ -3,6 +3,7 @@ packages:
   - packages/codemirror-language-client
   - packages/lang-*
   - packages/liquid-html-parser
+  - packages/liquid-tm-grammar
   - packages/prettier-plugin-liquid
   - packages/release-orchestrator
   - packages/theme-check-*

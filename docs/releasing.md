@@ -19,7 +19,15 @@
 
 1. Merge the `Theme-Tools Release — YYYY-MM-DD` PR
 
-2. Done!
+2. If the release changes the version of `@shopify/liquid-tm-grammar`, copy the grammar to [Shopify/liquid-tm-grammar](https://github.com/Shopify/liquid-tm-grammar). GitHub Linguist highlights Liquid with that copy. From an up-to-date `main`:
+
+   ```bash
+   packages/liquid-tm-grammar/scripts/copy-to-liquid-tm-grammar.sh
+   ```
+
+   It opens a pull request on Shopify/liquid-tm-grammar. Merge it.
+
+3. Done!
 
 ## Upgrading projects that depend on this
 

@@ -93,6 +93,11 @@ const desktopConfig = {
           to: 'data',
         },
         {
+          // The TextMate grammars that package.json contributes.
+          from: path.resolve(__dirname, '../liquid-tm-grammar/grammars'),
+          to: path.resolve(__dirname, 'dist', 'grammars'),
+        },
+        {
           from: prettierPath,
           to: 'prettier',
           globOptions: {
