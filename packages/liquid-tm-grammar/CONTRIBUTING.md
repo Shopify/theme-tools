@@ -12,7 +12,7 @@ This document explains how to change the Liquid syntax highlighting grammar and 
 
 The source of the grammar is [`packages/liquid-tm-grammar`](https://github.com/Shopify/theme-tools/tree/main/packages/liquid-tm-grammar) in [Shopify/theme-tools](https://github.com/Shopify/theme-tools). The Shopify Liquid VS Code extension in that repository bundles it.
 
-[Shopify/liquid-tm-grammar](https://github.com/Shopify/liquid-tm-grammar) keeps a copy of the grammar, which is updated after Theme Tools releases a new version of it. Make and test changes in Shopify/theme-tools, as this document describes. See its [CONTRIBUTING.md](https://github.com/Shopify/theme-tools/blob/main/CONTRIBUTING.md) for how that repository takes contributions.
+[Shopify/liquid-tm-grammar](https://github.com/Shopify/liquid-tm-grammar) keeps a copy of the grammar, which is updated after Theme Tools releases a new version of it. Shopify/theme-tools is a read-only mirror of Shopify's monorepo, so report a bug or ask for a change in its [issues](https://github.com/Shopify/theme-tools/issues). The steps below build and test the grammar in a clone of Shopify/theme-tools.
 
 ## Overview
 
@@ -90,6 +90,12 @@ Run these commands at the root of `theme-tools`.
    ```sh
    pnpm --filter @shopify/liquid-tm-grammar test:accept
    git add packages/liquid-tm-grammar/tests/baselines packages/liquid-tm-grammar/grammars
+   ```
+
+6. Add a changeset for `@shopify/liquid-tm-grammar` and `theme-check-vscode` that describes the highlighting change, so that the next release ships it:
+
+   ```sh
+   pnpm changeset add
    ```
 
 To add a test, add a `*.liquid` file to `packages/liquid-tm-grammar/tests/cases`, then run the tests. They fail for a case that has no baseline yet. Check its trace in `tests/generated`, then accept it as the new baseline.
