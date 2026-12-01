@@ -1,12 +1,4 @@
-<h1 align="center" style="position: relative;" >
-  <br>
-    <img src="images/shopify_glyph.png" alt="logo" width="150" height="160">
-  <br>
-  Shopify Liquid TextMate Grammar
-  <br>
-</h1>
-
-<h4 align="center">The official syntax highlighting grammar for Shopify Liquid</h4>
+# Shopify Liquid TextMate Grammar
 
 This package contains the official syntax highlighting rules for the [Shopify flavor of Liquid](https://shopify.dev/themes).
 
