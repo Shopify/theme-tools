@@ -122,6 +122,8 @@ If ever you want to see how the VS Code extension or playground would behave bef
 
 ## Submitting a Pull Request
 
+Before you open a pull request, read the [review guidelines](./review-guidelines.md). Reviewers use them to decide whether a change can merge.
+
 Once you've made changes to the codebase and are ready to submit a pull request (PR), follow these steps:
 
 1. **Commit your changes**: Commit your changes with a descriptive commit message.

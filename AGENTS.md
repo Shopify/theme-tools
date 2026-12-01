@@ -13,3 +13,8 @@ reported needs neither.
 The Rust crate keeps copies of `packages/theme-check-node/configs` and of the checks' meta in
 `crates/theme-check/src/node`. A new check, or a change to a check's meta or to the configs,
 needs them updated. CI diffs them.
+
+## Writing and reviewing changes
+
+Follow [docs/review-guidelines.md](docs/review-guidelines.md). When you review a pull request, go
+through each gate in the guidelines. Name the gate each finding fails.
