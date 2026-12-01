@@ -1,5 +1,5 @@
-1.  Release and publish everything else using the [RELEASING workflow](../../docs/releasing.md).
+1.  Release everything with the [release instructions](../../docs/releasing.md).
 
-2.  Wait a bit for the dependencies to be available on npm.
+2.  When a release changes the extension's version, the release workflow publishes it to the VS Code Marketplace and Open VSX.
 
-3.  On [Shipit](https://shipit.shopify.io/shopify/theme-tools/vscode-marketplace), deploy the commit.
+3.  To publish the extension by hand, run the `VS Code Release Workflow in a pinch` workflow.
