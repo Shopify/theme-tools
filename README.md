@@ -42,7 +42,7 @@ They can be used individually or collectively, catering to varied use cases and 
 
 This repository is a read-only mirror of Shopify's monorepo, so we don't accept pull requests.
 Please report bugs and request features in [issues](https://github.com/Shopify/theme-tools/issues).
-[CONTRIBUTING.md](./CONTRIBUTING.md) has the details.
+[CONTRIBUTING.md](./docs/contributing.md) has the details.
 
 ## License
 

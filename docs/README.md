@@ -17,11 +17,11 @@ We encourage you to explore these documents to better understand the capabilitie
 
 This repository is a read-only mirror of Shopify's monorepo, so we don't accept pull requests.
 Please report bugs and request features in [issues](https://github.com/Shopify/theme-tools/issues).
-[CONTRIBUTING.md](../CONTRIBUTING.md) has the details.
+[CONTRIBUTING.md](./contributing.md) has the details.
 
 For more information, you may check with the following places:
 - [Code of conduct](./code-of-conduct.md)
-- [Contributing](../CONTRIBUTING.md)
+- [Contributing](./contributing.md)
 - [Review guidelines](./review-guidelines.md)
 
 For all other questions please contact the Shopify Theme Code Tools team.
