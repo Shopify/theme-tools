@@ -1,14 +1,14 @@
 # theme-check
 
 Theme Check, the linter for Shopify themes, in Rust. It's a port of
-[`@shopify/theme-check-node`](https://github.com/Shopify/theme-tools/tree/main/packages/theme-check-node)
+[`@shopify/theme-check-node`](../../packages/theme-check-node)
 and the packages it uses: the checks, their config, the theme graph and the Liquid HTML parser.
 It reports the same offenses, with the same messages, positions and fixes.
 
-Both implementations run the same [executable specs](https://github.com/Shopify/theme-tools/tree/main/specs):
+Both implementations run the same [executable specs](../../specs):
 every check spec in `specs/checks`, every graph spec in `specs/graph` and every parser spec in
 `specs/parser`. They also hold LiquidSyntaxError to Ruby Liquid with the same corpus, in
-[`liquid-syntax-error/parity`](https://github.com/Shopify/theme-tools/tree/main/packages/theme-check-common/src/checks/liquid-syntax-error/parity):
+[`liquid-syntax-error/parity`](../../packages/theme-check-common/src/checks/liquid-syntax-error/parity):
 it reports an error exactly when Ruby Liquid does.
 
 ## Crates
