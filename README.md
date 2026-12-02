@@ -8,13 +8,13 @@
 <h4 align="center">Everything developer experience for Shopify themes</h4>
 
 <p align="center">
-  <a href="https://github.com/Shopify/theme-tools/blob/main/LICENSE.md"><img src="https://img.shields.io/npm/l/@shopify/prettier-plugin-liquid.svg?sanitize=true" alt="License"></a>
+  <a href="LICENSE.md"><img src="https://img.shields.io/npm/l/@shopify/prettier-plugin-liquid.svg?sanitize=true" alt="License"></a>
   <a href="https://github.com/Shopify/theme-tools/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Shopify/theme-tools/actions/workflows/ci.yml/badge.svg"></a>
 </p>
 
 <div align="center">
 
-🗣 [Dev Community](https://community.shopify.dev/) | 📝 [Changelog](https://github.com/Shopify/theme-tools/blob/main/packages/vscode-extension/CHANGELOG.md)
+🗣 [Dev Community](https://community.shopify.dev/) | 📝 [Changelog](./packages/vscode-extension/CHANGELOG.md)
 
 </div>
 
