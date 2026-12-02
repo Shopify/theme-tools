@@ -1,6 +1,6 @@
 <h1 align="center" style="position: relative;" >
   <br>
-    <img src="https://github.com/Shopify/theme-check-vscode/blob/main/images/shopify_glyph.png?raw=true" alt="logo" width="141" height="160">
+    <img src="https://raw.githubusercontent.com/Shopify/theme-tools/main/packages/vscode-extension/images/shopify_glyph.png" alt="logo" width="141" height="160">
   <br>
   Shopify Liquid Prettier Plugin
 </h1>
