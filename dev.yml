@@ -1,8 +1,0 @@
-name: theme-tools
-
-dev.edition: 2024
-
-up:
-  - node:
-      version: v24.16.0
-      package_manager: pnpm@11.28.11

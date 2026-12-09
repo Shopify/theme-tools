@@ -1,4 +1,4 @@
-#!/usr/bin/env ts-node
+#!/usr/bin/env tsx
 import { makeConfig } from './language-configuration';
 import * as fs from 'fs/promises';
 

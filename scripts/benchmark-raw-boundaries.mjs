@@ -80,7 +80,7 @@ if (process.argv[2] === '--worker') {
   const git = (...gitArgs) => execFileSync('git', gitArgs, { encoding: 'utf8' }).trim();
   const baseline = git('rev-parse', baseIndex >= 0 ? args[baseIndex + 1] : 'HEAD^');
   const repository = git('rev-parse', '--show-toplevel');
-  const packagePath = 'packages/liquid-html-parser';
+  const packagePath = `${git('rev-parse', '--show-prefix')}packages/liquid-html-parser`;
   const output = resolve('node_modules/.cache/raw-boundaries-benchmark');
   const sourceRoot = join(output, 'before');
   mkdirSync(sourceRoot, { recursive: true });

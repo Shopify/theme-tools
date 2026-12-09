@@ -1,4 +1,4 @@
-#!/usr/bin/env ts-node
+#!/usr/bin/env tsx
 import { LiquidTag, NodeTypes } from '@shopify/liquid-html-parser';
 import { getThemeAndConfig, path, SourceCode, SourceCodeType } from '@shopify/theme-check-node';
 import { visit } from '@shopify/theme-language-server-common';
