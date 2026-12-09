@@ -1,5 +1,8 @@
 import { expect, it, describe, afterEach, afterAll, vi } from 'vitest';
-import { flow, memoize } from './utils';
+import { readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { flow, getRepoRoot, memoize, run } from './utils';
 
 vi.stubGlobal('console', {
   error: vi.fn(),
@@ -36,6 +39,21 @@ describe('flow', () => {
     expect(fn1).toHaveBeenCalledWith(undefined);
     expect(fn2).toHaveBeenCalledWith('result1');
     expect(fn3).not.toHaveBeenCalled();
+  });
+});
+
+describe('workspace root', () => {
+  it('finds theme-tools and runs commands there from outside the checkout', async () => {
+    const cwd = process.cwd();
+    process.chdir(tmpdir());
+    try {
+      const root = await getRepoRoot();
+      const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+      expect(manifest.name).toBe('theme-tools');
+      expect(await run(`node -p "require('./package.json').name"`)).toBe('theme-tools');
+    } finally {
+      process.chdir(cwd);
+    }
   });
 });
 

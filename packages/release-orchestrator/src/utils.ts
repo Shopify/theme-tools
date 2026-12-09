@@ -1,6 +1,7 @@
 import { exec } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs/promises';
+import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { RunOptions, StepFunction } from './types';
 
@@ -48,7 +49,8 @@ export const memoize = <T extends (...args: any[]) => any>(fn: T): T => {
   }) as T;
 };
 
-export const getRepoRoot = memoize(() => run('git rev-parse --show-toplevel', false));
+// Both src/ and dist/ sit three levels below the theme-tools workspace.
+export const getRepoRoot = memoize(async () => resolve(__dirname, '../../..'));
 
 export const run = async (cmd: string, runInRepoRoot = true): Promise<string> => {
   const execOptions: RunOptions = runInRepoRoot
