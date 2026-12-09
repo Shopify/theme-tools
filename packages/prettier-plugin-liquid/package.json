@@ -56,9 +56,7 @@
     "module-alias": "^2.2.3",
     "prettier": "^2.8.8",
     "prettier2": "npm:prettier@^2.6.1",
-    "prettier3": "npm:prettier@^3.0.0",
-    "source-map-support": "^0.5.21",
-    "tsconfig-paths": "^3.14.1"
+    "prettier3": "npm:prettier@^3.0.0"
   },
   "dependencies": {
     "@shopify/liquid-html-parser": "workspace:^2.12.3",
