@@ -45,10 +45,8 @@
   },
   "devDependencies": {
     "@codemirror/autocomplete": "^6.0.0",
-    "@codemirror/lang-json": "^6.0.1",
     "@codemirror/lint": "^6.2.0",
     "@codemirror/state": "^6.3.0",
-    "@codemirror/theme-one-dark": "^6.1.2",
     "@codemirror/view": "^6.9.2",
     "@replit/codemirror-vim": "^6.2.1",
     "@shopify/theme-check-docs-updater": "workspace:^4.0.0",
