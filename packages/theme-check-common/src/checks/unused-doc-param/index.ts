@@ -89,7 +89,7 @@ async function getProvidedParams(context: Context<SourceCodeType.LiquidHtml>) {
 
   const snippetName = toRelativePath(file.uri)
     .replace(/^snippets\//, '')
-    .replace(/\.liquid$/, '');
+    .replace(/\.liquid$/i, '');
   let references;
   try {
     references = await getReferences(file.uri);

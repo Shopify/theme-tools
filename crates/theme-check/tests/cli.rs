@@ -593,3 +593,104 @@ fn reports_the_same_orphaned_snippets_with_a_file_in_templates_that_is_not_a_tem
     ];
     assert_eq!(orphaned_snippets("templates-stray-files", &stray), expected);
 }
+
+#[test]
+fn reads_and_checks_uppercase_and_mixed_case_extensions() {
+    let dir = fixture(
+        "case-insensitive-extensions",
+        &[
+            ("theme/snippets/card.LIQUID", "{% assign = 1 %}"),
+            (
+                "theme/sections/top-group.JSON",
+                r#"{"type": "header", "name": "Top", "sections": {"#,
+            ),
+            (
+                "theme/sections/hero.LIQUID",
+                r#"<div>Hello</div>{% schema %}{"name":"Hero","settings":[{"type":"text","id":"heading","label":"Heading"}]}{% endschema %}"#,
+            ),
+            (
+                "theme/templates/index.Json",
+                r#"{"sections":{"main":{"type":"missing"}},"order":["main"]}"#,
+            ),
+            (
+                "theme/templates/page.JSON",
+                r#"{"sections":{"main":{"type":"hero","settings":{"unknown_key":"x"}}},"order":["main"]}"#,
+            ),
+            ("theme/config/x.JSON", r#"{"a": "not-a-number"}"#),
+        ],
+    );
+    let (offenses, _, theme) = parse(&theme_check(&dir, &["theme"]));
+    let mut theme = theme;
+    theme.sort();
+    assert_eq!(
+        theme,
+        [
+            "config/x.JSON",
+            "sections/hero.LIQUID",
+            "sections/top-group.JSON",
+            "snippets/card.LIQUID",
+            "templates/index.Json",
+            "templates/page.JSON",
+        ]
+    );
+    assert!(offenses
+        .iter()
+        .any(|o| o.starts_with("LiquidSyntaxError 0 snippets/card.LIQUID ")));
+    assert!(offenses
+        .iter()
+        .any(|o| o.starts_with("ValidJSON 0 sections/top-group.JSON ")));
+    assert!(offenses
+        .iter()
+        .any(|o| o.starts_with("JSONMissingSection 0 templates/index.Json ")));
+    assert!(offenses
+        .iter()
+        .any(|o| o.starts_with("ValidSettingsKey 0 templates/page.JSON ")));
+    assert!(offenses
+        .iter()
+        .any(|o| o.starts_with("ValidJSON 0 config/x.JSON ")));
+}
+
+#[test]
+fn resolves_graph_references_to_uppercase_liquid_snippets() {
+    let dir = fixture(
+        "uppercase-snippet-graph",
+        &[
+            ("theme/sections/hero.liquid", "{% render 'card' %}"),
+            ("theme/snippets/card.LIQUID", "{% render 'inner' %}"),
+            ("theme/snippets/inner.LIQUID", "<p>Inner</p>"),
+            ("theme/snippets/unused.LIQUID", "<p>Unused</p>"),
+        ],
+    );
+    let (offenses, _, _) = parse(&theme_check(&dir, &["theme"]));
+    let orphans: Vec<&String> = offenses
+        .iter()
+        .filter(|o| o.starts_with("OrphanedSnippet "))
+        .collect();
+    assert_eq!(
+        orphans,
+        ["OrphanedSnippet 1 snippets/unused.LIQUID 0:0-0:1"]
+    );
+}
+
+#[test]
+fn resolves_doc_definitions_for_uppercase_liquid_blocks() {
+    let dir = fixture(
+        "uppercase-block-doc-def",
+        &[(
+            "theme/blocks/card.LIQUID",
+            concat!(
+                "{{ heading }}\n",
+                "{{ missing_var }}\n",
+                "{% schema %}\n",
+                "{\"name\":\"Card\",\"settings\":[{\"type\":\"text\",\"id\":\"heading\",\"label\":\"Heading\"}]}\n",
+                "{% endschema %}\n",
+            ),
+        )],
+    );
+    let (offenses, _, _) = parse(&theme_check(&dir, &["theme"]));
+    let undef: Vec<&String> = offenses
+        .iter()
+        .filter(|o| o.starts_with("UndefinedObject "))
+        .collect();
+    assert_eq!(undef, ["UndefinedObject 1 blocks/card.LIQUID 1:3-1:14"]);
+}

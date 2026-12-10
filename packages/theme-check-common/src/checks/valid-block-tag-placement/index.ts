@@ -1,4 +1,5 @@
 import { LiquidCheckDefinition, Severity, SourceCodeType } from '../../types';
+import * as path from '../../path';
 import { blockTagSyntaxError } from '../liquid-syntax-error/block';
 
 const TEMPLATE_FILE_PATTERN = /^templates\/(?:[^/]+\/)*[^/]+\.liquid$/;
@@ -21,7 +22,7 @@ export const ValidBlockTagPlacement: LiquidCheckDefinition = {
   },
 
   create(context) {
-    const relativePath = context.toRelativePath(context.file.uri);
+    const relativePath = path.canonicalizeExtension(context.toRelativePath(context.file.uri));
     const isAllowedFile =
       TEMPLATE_FILE_PATTERN.test(relativePath) || LAYOUT_FILE_PATTERN.test(relativePath);
 

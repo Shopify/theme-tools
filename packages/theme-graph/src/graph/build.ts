@@ -5,7 +5,7 @@ import {
 } from '@shopify/theme-check-common';
 import { IDependencies, ThemeGraph, ThemeModule } from '../types';
 import { augmentDependencies } from './augment';
-import { getModule } from './module';
+import { getModule, registerActualUris } from './module';
 import { traverseModule } from './traverse';
 
 export async function buildThemeGraph(
@@ -14,21 +14,26 @@ export async function buildThemeGraph(
   entryPoints?: UriString[],
 ): Promise<ThemeGraph> {
   const deps = augmentDependencies(rootUri, ideps);
+  const actualUris: UriString[] = [];
 
-  entryPoints =
-    entryPoints ??
-    (await findAllFiles(deps.fs, rootUri, ([uri]) => {
+  if (entryPoints === undefined) {
+    entryPoints = await findAllFiles(deps.fs, rootUri, ([uri]) => {
+      const lowerUri = uri.toLowerCase();
+      if (lowerUri.endsWith('.liquid') || lowerUri.endsWith('.json')) {
+        actualUris.push(uri);
+      }
       // Templates are entry points in the theme graph.
       const isTemplateFile = uri.startsWith(path.join(rootUri, 'templates'));
 
       // Liquid templates use layout/theme.liquid implicitly, and can select
       // other layouts at runtime, so layouts are independently reachable.
-      const isLayoutFile = uri.startsWith(path.join(rootUri, 'layout')) && uri.endsWith('.liquid');
+      const isLayoutFile =
+        uri.startsWith(path.join(rootUri, 'layout')) && lowerUri.endsWith('.liquid');
 
       // Since any section file can be rendered directly by the Section Rendering API,
       // we consider all section files as entry points.
       const isSectionFile =
-        uri.startsWith(path.join(rootUri, 'sections')) && uri.endsWith('.liquid');
+        uri.startsWith(path.join(rootUri, 'sections')) && lowerUri.endsWith('.liquid');
 
       // Shopify renders a contextual section group (`*.context.<name>.json`) in place of its
       // parent in the contexts it names, while `{% sections %}` only names the parent.
@@ -40,7 +45,7 @@ export async function buildThemeGraph(
       const isThemeAppExtensionBlockFile =
         deps.mode === 'app' &&
         uri.startsWith(path.join(rootUri, 'blocks')) &&
-        uri.endsWith('.liquid');
+        lowerUri.endsWith('.liquid');
 
       return (
         isTemplateFile ||
@@ -49,13 +54,18 @@ export async function buildThemeGraph(
         isContextualSectionGroupFile ||
         isThemeAppExtensionBlockFile
       );
-    }));
+    });
+  } else {
+    actualUris.push(...entryPoints);
+  }
 
   const graph: ThemeGraph = {
     entryPoints: [],
     modules: {},
     rootUri,
   };
+
+  registerActualUris(graph, actualUris);
 
   graph.entryPoints = entryPoints
     .map((uri) => getModule(graph, uri))

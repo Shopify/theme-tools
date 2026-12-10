@@ -12,6 +12,7 @@ import {
   type JSONCheckDefinition,
 } from '../../types';
 import { getLocStart, nodeAtPath } from '../../json';
+import * as path from '../../path';
 import { getSchema, isBlockSchema, isSectionSchema } from '../../to-schema';
 import { reportWarning } from '../../utils';
 import {
@@ -153,7 +154,7 @@ export const ValidVisibleIfSettingsSchema: JSONCheckDefinition = {
   meta: { ...meta, type: SourceCodeType.JSON },
 
   create(context) {
-    const relativePath = context.toRelativePath(context.file.uri);
+    const relativePath = path.canonicalizeExtension(context.toRelativePath(context.file.uri));
     if (relativePath !== 'config/settings_schema.json') return {};
 
     return {

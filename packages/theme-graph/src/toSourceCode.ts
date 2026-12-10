@@ -58,7 +58,7 @@ export function parseJs(source: string): Program | Error {
 }
 
 export async function toSourceCode(uri: UriString, source: string): Promise<FileSourceCode> {
-  const extension = extname(uri);
+  const extension = extname(uri).toLowerCase();
 
   if (extension === 'json' || extension === 'liquid') {
     return tcToSourceCode(uri, source);

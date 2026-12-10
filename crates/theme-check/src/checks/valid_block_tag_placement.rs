@@ -1,5 +1,6 @@
 use super::block_tag_syntax::block_tag_syntax_error;
 use crate::context::{CheckDef, CheckResult, Context, Create, LiquidCheck, Severity};
+use crate::path;
 use liquid_ast::{NodeKind, NodeRef};
 use regex::Regex;
 use std::sync::LazyLock;
@@ -23,7 +24,8 @@ static LAYOUT_FILE_PATTERN: LazyLock<Regex> =
 struct Check;
 
 fn create<'a>(cx: &mut Context<'a>) -> Option<Box<dyn LiquidCheck<'a> + 'a>> {
-    let relative_path = cx.to_relative_path(cx.uri());
+    let raw_relative_path = cx.to_relative_path(cx.uri());
+    let relative_path = path::canonicalize_extension(&raw_relative_path);
     if TEMPLATE_FILE_PATTERN.is_match(&relative_path)
         || LAYOUT_FILE_PATTERN.is_match(&relative_path)
     {

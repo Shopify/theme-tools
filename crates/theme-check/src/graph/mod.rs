@@ -127,15 +127,35 @@ pub struct ThemeGraph {
     cache: HashMap<String, usize>,
     /// `graph.modules`, in traversal order.
     order: Vec<usize>,
+    /// Canonical lowercase-extension URI -> actual on-disk URI (lowercase wins if both exist).
+    actual_uris: HashMap<String, String>,
 }
 
 impl ThemeGraph {
     /// `graph.modules[uri]`
     pub fn module(&self, uri: &str) -> Option<&ThemeModule> {
-        self.cache
+        let idx = self
+            .cache
             .get(uri)
-            .map(|&i| &self.all[i])
-            .filter(|m| m.exists.is_some())
+            .or_else(|| self.cache.get(path::canonicalize_extension(uri).as_ref()))?;
+        let m = &self.all[*idx];
+        m.exists.is_some().then_some(m)
+    }
+
+    fn register_actual_uri(&mut self, raw_uri: &str) {
+        let uri = path::normalize(raw_uri);
+        let canonical = path::canonicalize_extension(&uri).into_owned();
+        if !self.actual_uris.contains_key(&canonical) || uri == canonical {
+            self.actual_uris.insert(canonical, uri);
+        }
+    }
+
+    fn resolve_actual_uri(&self, uri: String) -> String {
+        let canonical = path::canonicalize_extension(&uri);
+        self.actual_uris
+            .get(canonical.as_ref())
+            .cloned()
+            .unwrap_or(uri)
     }
 
     /// `Object.values(graph.modules)`
@@ -179,7 +199,7 @@ impl ThemeGraph {
         } else if rel.starts_with("layout") {
             self.layout_module(&name(Some(".liquid")))
         } else if rel.starts_with("sections") {
-            if rel.ends_with(".json") {
+            if path::has_extension(&rel, ".json") {
                 self.section_group_module(&name(Some(".json")))
             } else {
                 self.section_module(&name(Some(".liquid")))
@@ -196,7 +216,7 @@ impl ThemeGraph {
     /// `getTemplateModule(themeGraph, uri)`: a template is a `.json` or `.liquid` file. Anything
     /// else in `templates/`, like a `.DS_Store` or a `.keep`, isn't one, so it has no module.
     fn template_module(&mut self, uri: &str) -> Option<usize> {
-        match extname(uri) {
+        match extname(uri).to_ascii_lowercase().as_str() {
             "json" => Some(self.module_at(ModuleType::Json, ModuleKind::Template, uri.to_string())),
             "liquid" => {
                 Some(self.module_at(ModuleType::Liquid, ModuleKind::Template, uri.to_string()))
@@ -210,17 +230,17 @@ impl ThemeGraph {
     }
 
     fn theme_block_module(&mut self, block_type: &str) -> usize {
-        let uri = self.join("blocks", &format!("{block_type}.liquid"));
+        let uri = self.resolve_actual_uri(self.join("blocks", &format!("{block_type}.liquid")));
         self.module_at(ModuleType::Liquid, ModuleKind::Block, uri)
     }
 
     fn section_module(&mut self, section_type: &str) -> usize {
-        let uri = self.join("sections", &format!("{section_type}.liquid"));
+        let uri = self.resolve_actual_uri(self.join("sections", &format!("{section_type}.liquid")));
         self.module_at(ModuleType::Liquid, ModuleKind::Section, uri)
     }
 
     fn section_group_module(&mut self, group_type: &str) -> usize {
-        let uri = self.join("sections", &format!("{group_type}.json"));
+        let uri = self.resolve_actual_uri(self.join("sections", &format!("{group_type}.json")));
         self.module_at(ModuleType::Json, ModuleKind::SectionGroup, uri)
     }
 
@@ -242,13 +262,13 @@ impl ThemeGraph {
     }
 
     fn snippet_module(&mut self, snippet: &str) -> usize {
-        let uri = self.join("snippets", &format!("{snippet}.liquid"));
+        let uri = self.resolve_actual_uri(self.join("snippets", &format!("{snippet}.liquid")));
         self.module_at(ModuleType::Liquid, ModuleKind::Snippet, uri)
     }
 
     /// `getLayoutModule(themeGraph, layoutName)` for a defined, non-`false` name.
     fn layout_module(&mut self, layout_name: &str) -> usize {
-        let uri = self.join("layout", &format!("{layout_name}.liquid"));
+        let uri = self.resolve_actual_uri(self.join("layout", &format!("{layout_name}.liquid")));
         self.module_at(ModuleType::Liquid, ModuleKind::Layout, uri)
     }
 }
@@ -313,20 +333,28 @@ pub fn build_theme_graph(
     entry_points: Option<Vec<String>>,
 ) -> Result<ThemeGraph, String> {
     let root = deps.root_uri.as_str();
+    let discovered_actual: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
     let entry_points = match entry_points {
-        Some(uris) => uris,
+        Some(uris) => {
+            discovered_actual.borrow_mut().extend(uris.iter().cloned());
+            uris
+        }
         None => {
             let [templates, layout, sections, blocks] =
                 ["templates", "layout", "sections", "blocks"].map(|d| path::join(root, &[d]));
             let app = deps.mode == Mode::App;
             recursive_read_directory(deps.fs, root, &|uri| {
+                let is_liquid = path::has_extension(uri, ".liquid");
+                if is_liquid || path::has_extension(uri, ".json") {
+                    discovered_actual.borrow_mut().push(uri.to_string());
+                }
                 uri.starts_with(&templates)
-                    || (uri.starts_with(&layout) && uri.ends_with(".liquid"))
-                    || (uri.starts_with(&sections) && uri.ends_with(".liquid"))
+                    || (uri.starts_with(&layout) && is_liquid)
+                    || (uri.starts_with(&sections) && is_liquid)
                     // Shopify renders a contextual section group in place of its parent in the
                     // contexts it names, while `{% sections %}` only names the parent.
                     || (uri.starts_with(&sections) && is_contextual_json(uri))
-                    || (app && uri.starts_with(&blocks) && uri.ends_with(".liquid"))
+                    || (app && uri.starts_with(&blocks) && is_liquid)
             })?
         }
     };
@@ -346,10 +374,17 @@ pub fn build_theme_graph(
             all: Vec::new(),
             cache: HashMap::new(),
             order: Vec::new(),
+            actual_uris: HashMap::new(),
         },
         queue: VecDeque::new(),
         theme_block_names: None,
     };
+    for uri in discovered_actual.into_inner() {
+        b.g.register_actual_uri(&uri);
+    }
+    for f in deps.theme {
+        b.g.register_actual_uri(&f.uri);
+    }
     for uri in &entry_points {
         if let Some(m) = b.g.get_module(uri) {
             b.g.entry_points.push(m);
@@ -858,7 +893,9 @@ impl<'d, 'a> Builder<'d, 'a> {
         let blocks = path::join(&self.deps.root_uri, &["blocks"]);
         self.theme_block_names
             .get_or_insert_with(|| {
-                let uris = recursive_read_directory(fs, &blocks, &|uri| uri.ends_with(".liquid"))?;
+                let uris = recursive_read_directory(fs, &blocks, &|uri| {
+                    path::has_extension(uri, ".liquid")
+                })?;
                 Ok(uris
                     .iter()
                     .map(|uri| path::basename(uri, Some(".liquid")))

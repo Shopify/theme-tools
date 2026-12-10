@@ -249,7 +249,7 @@ async function themeBlockParameterNames(
 const BLOCK_CONTEXTUAL_OBJECTS = ['app', 'section', 'recommendations', 'block'];
 
 function getContextualObjects(relativePath: string, mode: Mode = 'theme'): string[] {
-  if (relativePath.startsWith('layout/checkout.liquid')) {
+  if (path.canonicalizeExtension(relativePath).startsWith('layout/checkout.liquid')) {
     return [
       'locale',
       'direction',

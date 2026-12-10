@@ -60,7 +60,7 @@ export class ThemeGraphManager {
     const graph = await this.getThemeGraphForURI(uri);
     if (!graph) return [];
 
-    const module = graph.modules[uri];
+    const module = graph.modules[uri] ?? graph.modules[path.canonicalizeExtension(uri)];
     if (!module) return [];
 
     const includedTypes: (AugmentedReference['type'] | undefined)[] = [
@@ -94,14 +94,14 @@ export class ThemeGraphManager {
     const graph = await this.getThemeGraphForURI(uri);
     if (!graph) return [];
 
-    let module = graph.modules[uri];
+    let module = graph.modules[uri] ?? graph.modules[path.canonicalizeExtension(uri)];
     if (!module) {
       // If the module is not found, we might be dealing with dead code.
       // dead code doesn't show up in the graph, but it might still have dependencies.
       // So we're building a smaller graph with that file as entry point to figure
       // out what it depends on.
       const deadCodeGraph = await this.buildThemeGraph(graph.rootUri, [uri]);
-      module = deadCodeGraph.modules[uri];
+      module = deadCodeGraph.modules[uri] ?? deadCodeGraph.modules[path.canonicalizeExtension(uri)];
     }
 
     // If the module is still not found, we return an empty array.

@@ -163,6 +163,18 @@ fn normalize(text: &str, offset: usize) -> usize {
     }
 }
 
+fn normalize_extension_case(uri: &str) -> std::borrow::Cow<'_, str> {
+    for ext in [".json", ".liquid"] {
+        if crate::path::has_extension(uri, ext) && !uri.ends_with(ext) {
+            let mut s = String::with_capacity(uri.len());
+            s.push_str(&uri[..uri.len() - ext.len()]);
+            s.push_str(ext);
+            return std::borrow::Cow::Owned(s);
+        }
+    }
+    std::borrow::Cow::Borrowed(uri)
+}
+
 impl JsonValidator {
     pub fn new(defs: &[Schema]) -> Self {
         JsonValidator {
@@ -214,11 +226,12 @@ impl JsonValidator {
                 _ => None,
             }
         });
+        let normalized_uri = normalize_extension_case(uri);
         let resolved = self
             .svc
             .write()
             .unwrap_or_else(PoisonError::into_inner)
-            .schema_for_resource(uri, schema_prop)?;
+            .schema_for_resource(&normalized_uri, schema_prop)?;
 
         let mut out = Vec::new();
         let mut added = HashSet::new();

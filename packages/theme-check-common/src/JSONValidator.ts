@@ -2,6 +2,10 @@ import { LanguageService, TextDocument, getLanguageService } from 'vscode-json-l
 import { Config, Dependencies, IsValidSchema, SchemaDefinition, ValidateJSON } from './types';
 import { indexBy } from './utils';
 
+function normalizeExtensionCase(uri: string): string {
+  return uri.replace(/\.(json|liquid)$/i, (ext) => ext.toLowerCase());
+}
+
 export class JSONValidator {
   private service: LanguageService;
   private schemas: Record<string, SchemaDefinition>;
@@ -40,7 +44,12 @@ export class JSONValidator {
    * (presumably by doing some offset logic)
    */
   public validate: ValidateJSON = async (uri: string, jsonString: string) => {
-    const jsonTextDocument = TextDocument.create(uri, 'json', 0, jsonString);
+    const jsonTextDocument = TextDocument.create(
+      normalizeExtensionCase(uri),
+      'json',
+      0,
+      jsonString,
+    );
     const diagnostics = await this.getOffsetDiagnostics(jsonTextDocument);
     return diagnostics.map((diagnostic) => ({
       message: diagnostic.message,
@@ -71,7 +80,7 @@ export class JSONValidator {
 
 /** We'll reuse this in the language server */
 export async function isValid(service: LanguageService, uri: string, jsonString: string) {
-  const jsonTextDocument = TextDocument.create(uri, 'json', 0, jsonString);
+  const jsonTextDocument = TextDocument.create(normalizeExtensionCase(uri), 'json', 0, jsonString);
   const jsonDocument = service.parseJSONDocument(jsonTextDocument);
   const diagnostics = await service.doValidation(jsonTextDocument, jsonDocument, {
     schemaValidation: 'error',

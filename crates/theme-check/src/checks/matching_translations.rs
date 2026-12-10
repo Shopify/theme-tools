@@ -33,20 +33,21 @@ struct Check<'a> {
 fn create<'a>(cx: &mut Context<'a>) -> Option<Box<dyn JsonCheck<'a> + 'a>> {
     let uri = cx.uri();
     let is_locale_file = cx.to_relative_path(uri).starts_with("locales/");
-    let is_default = uri.ends_with(".default.json") || uri.ends_with(".default.schema.json");
+    let is_default = crate::path::has_extension(uri, ".default.json")
+        || crate::path::has_extension(uri, ".default.schema.json");
     let ast = cx.file.json_ast()?;
     if !is_locale_file {
         return None;
     }
     if is_default {
-        if uri.ends_with(".schema.json") {
+        if crate::path::has_extension(uri, ".schema.json") {
             return None;
         }
         return Some(Box::new(RequireOther));
     }
     Some(Box::new(Check {
         ast,
-        is_schema_translation_file: uri.ends_with(".schema.json"),
+        is_schema_translation_file: crate::path::has_extension(uri, ".schema.json"),
         default_translations: HashSet::new(),
         missing: Vec::new(),
         missing_set: HashSet::new(),

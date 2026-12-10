@@ -123,21 +123,21 @@ export async function themeCheckRun(
 
   // prettier-ignore
   const blockSchemas = new Map(theme.filter(source => isBlock(source.uri)).map((source) => [
-    path.basename(source.uri, '.liquid'),
+    pathUtils.basename(source.uri, '.liquid'),
     memo(async (): Promise<ThemeBlockSchema | undefined> =>
       toSchema(config.context, source.uri, source, isValidSchema) as Promise<ThemeBlockSchema | undefined>
     )
   ]));
   // prettier-ignore
   const sectionSchemas = new Map(theme.filter(source => isSection(source.uri)).map((source) => [
-    path.basename(source.uri, '.liquid'),
+    pathUtils.basename(source.uri, '.liquid'),
     memo(async (): Promise<SectionSchema | undefined> =>
       toSchema(config.context, source.uri, source, isValidSchema) as Promise<SectionSchema | undefined>
     )
   ]));
   const docDefinitions = new Map(
     theme.map((file) => [
-      pathUtils.relative(file.uri, config.rootUri),
+      pathUtils.canonicalizeExtension(pathUtils.relative(file.uri, config.rootUri)),
       memo(async (): Promise<DocDefinition | undefined> => {
         const ast = file.ast;
         if (!isLiquidHtmlNode(ast)) {
@@ -152,7 +152,7 @@ export async function themeCheckRun(
   );
   const cssClassesForURI = new Map<string, () => Promise<Set<string>>>(
     theme
-      .filter((source) => source.uri.endsWith('.liquid'))
+      .filter((source) => source.uri.toLowerCase().endsWith('.liquid'))
       .map((source) => [
         source.uri,
         memo(async () => extractCSSClassesFromLiquidUri(source.uri, NodeFileSystem)),
@@ -201,18 +201,21 @@ export async function themeCheckRun(
     getSectionSchema,
     getBlockSchema,
     getAppBlockSchema: async (name) => blockSchemas.get(name)?.() as any, // cheating... but TODO
-    getDocDefinition: async (relativePath) => docDefinitions.get(relativePath)?.(),
+    getDocDefinition: async (relativePath) =>
+      docDefinitions.get(pathUtils.canonicalizeExtension(relativePath))?.(),
     getCSSClassesForURI: async (uri: string) => cssClassesForURI.get(uri)?.() ?? new Set(),
 
     async getReferences(uri: string): Promise<Reference[]> {
       if (!themeGraph) return [];
-      const mod = themeGraph.modules[uri];
+      const mod =
+        themeGraph.modules[uri] ?? themeGraph.modules[pathUtils.canonicalizeExtension(uri)];
       return mod?.references ?? [];
     },
 
     async getDependencies(uri: string): Promise<Reference[]> {
       if (!themeGraph) return [];
-      const mod = themeGraph.modules[uri];
+      const mod =
+        themeGraph.modules[uri] ?? themeGraph.modules[pathUtils.canonicalizeExtension(uri)];
       return mod?.dependencies ?? [];
     },
   });
@@ -237,15 +240,13 @@ export async function getThemeAndConfig(
   };
 }
 
+const THEME_FILES_GLOB = '**/*.{[lL][iI][qQ][uU][iI][dD],[jJ][sS][oO][nN]}';
+
 export async function getTheme(config: Config): Promise<Theme> {
-  // On windows machines - the separator provided by path.join is '\'
-  // however the glob function fails silently since '\' is used to escape glob charater
-  // as mentioned in the documentation of node-glob
-
-  // the path is normalised and '\' are replaced with '/' and then passed to the glob function
-  let normalizedGlob = getThemeFilesPathPattern(config.rootUri);
-
-  const paths = await asyncGlob(normalizedGlob, { absolute: true }).then((result) =>
+  const paths = await asyncGlob(THEME_FILES_GLOB, {
+    cwd: fileURLToPath(config.rootUri),
+    absolute: true,
+  }).then((result) =>
     // Global ignored paths should not be part of the theme
     result.filter((filePath) => !isIgnored(filePath, config)),
   );

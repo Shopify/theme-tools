@@ -1,7 +1,7 @@
 import { URI, Utils } from 'vscode-uri';
 import { AbstractFileSystem, FileTuple, FileType, UriString } from './AbstractFileSystem';
 import { parseJSON } from './json';
-import { join } from './path';
+import { dirname, join } from './path';
 import {
   MetafieldCategory,
   MetafieldDefinitionMap,
@@ -19,7 +19,26 @@ export const makeFileExists = (fs: AbstractFileSystem): FileExists =>
       await fs.stat(uri);
       return true;
     } catch (e) {
-      return false;
+      // Shopify treats `.liquid` and `.json` extensions case-insensitively.
+      const lower = uri.toLowerCase();
+      const ext = lower.endsWith('.liquid') ? '.liquid' : lower.endsWith('.json') ? '.json' : null;
+      if (!ext) return false;
+      const targetBase = Utils.basename(URI.parse(uri));
+      const targetStem = targetBase.slice(0, -ext.length);
+      try {
+        const entries = await fs.readDirectory(dirname(uri));
+        return entries.some(([entryUri, entryType]) => {
+          if (entryType !== FileType.File) return false;
+          const entryBase = Utils.basename(URI.parse(entryUri));
+          return (
+            entryBase.length === targetBase.length &&
+            entryBase.slice(0, -ext.length) === targetStem &&
+            entryBase.slice(-ext.length).toLowerCase() === ext
+          );
+        });
+      } catch {
+        return false;
+      }
     }
   };
 
@@ -66,7 +85,8 @@ async function getDefaultLocaleFile(
   postfix = '.default.json',
 ) {
   const files = await fs.readDirectory(join(rootUri, 'locales'));
-  return files.find(([uri]) => uri.endsWith(postfix))?.[0];
+  const lowerPostfix = postfix.toLowerCase();
+  return files.find(([uri]) => uri.toLowerCase().endsWith(lowerPostfix))?.[0];
 }
 
 async function getDefaultLocale(
@@ -106,11 +126,12 @@ async function getDefaultTranslations(
 
 /** It might be that you have an open buffer, we prefer translations from there if available */
 function getDefaultTranslationsFromBuffer(theme: Theme, postfix: string): Translations | undefined {
+  const lowerPostfix = postfix.toLowerCase();
   const defaultTranslationsSourceCode = theme.find(
     (sourceCode) =>
       sourceCode.type === SourceCodeType.JSON &&
       sourceCode.uri.match(/locales/) &&
-      sourceCode.uri.endsWith(postfix),
+      sourceCode.uri.toLowerCase().endsWith(lowerPostfix),
   );
   if (!defaultTranslationsSourceCode) return undefined;
   const translations = parseJSON(defaultTranslationsSourceCode.source);
