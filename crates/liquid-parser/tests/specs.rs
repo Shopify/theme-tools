@@ -398,6 +398,7 @@ fn main() {
                 let result = match parse.as_str() {
                     Some("html") => liquid_parser::parse(source),
                     Some("liquid") => liquid_parser::parse_liquid(source),
+                    Some("liquid-strict") => liquid_parser::parse_liquid_strict(source),
                     _ => panic!("{file}: unknown parse {parse}"),
                 };
                 let actual = match result {

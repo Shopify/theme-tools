@@ -72,7 +72,10 @@ pub(crate) fn rule_for(name: &str) -> Option<&'static RawBodyRule> {
 
 /// `!def.parseLiquidInBody`: a body that's one text node (or `doc`'s own parse).
 pub(crate) fn is_literal(name: &str) -> bool {
-    matches!(name, "raw" | "comment" | "schema" | "doc")
+    matches!(
+        name,
+        "raw" | "comment" | "schema" | "doc" | "javascript" | "stylesheet"
+    )
 }
 
 /// The closing tag of a raw tag's body, as source offsets, and its whitespace-stripping dashes.

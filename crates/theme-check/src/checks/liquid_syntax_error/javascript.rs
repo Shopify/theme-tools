@@ -21,11 +21,11 @@ pub fn check_javascript_tag(node: &LiquidRawTag, cx: &mut Context) {
     cx.report(SYNTAX_ERROR, node.start_tag);
 }
 
-pub fn check_javascript_parser_error(error: &ParseError, cx: &mut Context, source: &str) {
+pub fn check_javascript_parser_error(error: &ParseError, cx: &mut Context, source: &str) -> bool {
     // Both messages are checked before `hasJavascriptParserTag` scans the source; neither check
     // has side effects.
     if error.message != UNOPENED_PARSER_ERROR && error.message != UNCLOSED_PARSER_ERROR {
-        return;
+        return false;
     }
     let tags = liquid_tag_bodies(source, 0);
     let tag_named = |tag: &LiquidTagBody, names: &[&str]| {
@@ -36,12 +36,13 @@ pub fn check_javascript_parser_error(error: &ParseError, cx: &mut Context, sourc
         .iter()
         .any(|tag| tag_named(tag, &["javascript", "endjavascript"]))
     {
-        return;
+        return false;
     }
 
     if error.message == UNOPENED_PARSER_ERROR {
         let (start, end) = resolve_error_location(error, source);
-        return cx.report(UNKNOWN_END_ERROR, Span::new(start, end));
+        cx.report(UNKNOWN_END_ERROR, Span::new(start, end));
+        return true;
     }
 
     // `findInvalidJavascriptOpening`
@@ -51,7 +52,8 @@ pub fn check_javascript_parser_error(error: &ParseError, cx: &mut Context, sourc
         })
     });
     if let Some(tag) = invalid_opening {
-        return cx.report(SYNTAX_ERROR, Span::new(tag.start, tag.end));
+        cx.report(SYNTAX_ERROR, Span::new(tag.start, tag.end));
+        return true;
     }
 
     let (start, end) = resolve_error_location(error, source);
@@ -59,10 +61,11 @@ pub fn check_javascript_parser_error(error: &ParseError, cx: &mut Context, sourc
     // Ruby accepts markup on the closing javascript tag, while the local raw-tag scanner only
     // recognizes bare closing tags. Treat that parser gap as valid.
     if has_javascript_closing_tag_after(&tags, start) {
-        return;
+        return true;
     }
 
     cx.report(UNCLOSED_ERROR, Span::new(start, end));
+    true
 }
 
 /// `hasJavascriptClosingTagAfter(source, startIndex)` over the source's tags.

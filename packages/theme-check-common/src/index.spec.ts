@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import { LiquidSyntaxError } from './checks/liquid-syntax-error';
 import { MissingBlockArguments } from './checks/missing-block-arguments';
 import { UnrecognizedBlockArguments } from './checks/unrecognized-block-arguments';
 import { ValidBlockArgumentTypes } from './checks/valid-block-argument-types';
-import { check } from './index';
+import { check, toSourceCode } from './index';
 import { getTheme, MockFileSystem, check as runChecks } from './test';
 import {
   type LiquidCheckDefinition,
@@ -168,6 +169,53 @@ describe('check on Liquid files', () => {
       'Throws failed on file:///snippets/b.liquid',
     ]);
     expect(offenses.map((offense) => offense.message).sort()).toEqual(['if', 'render', 'render']);
+  });
+
+  it('handles rejecting docset tags() across multiple base tags in LiquidSyntaxError without unhandled rejections', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+
+    const expectedError = new Error('docset tags unavailable');
+    const reportedErrors: unknown[] = [];
+    try {
+      await check(
+        [
+          toSourceCode(
+            'file:///snippets/multi.liquid',
+            '{% liquid\n  unknown_one\n%}\n{% liquid\n  unknown_two\n%}',
+          ),
+        ],
+        {
+          context: 'theme',
+          settings: {},
+          checks: [LiquidSyntaxError],
+          rootUri: 'file:///',
+          onError: (err) => {
+            reportedErrors.push(err);
+          },
+        },
+        {
+          fs: new MockFileSystem({}),
+          themeDocset: {
+            isAugmented: true,
+            filters: async () => [],
+            objects: async () => [],
+            tags: async () => {
+              throw expectedError;
+            },
+            liquidDrops: async () => [],
+            systemTranslations: async () => ({}),
+          },
+        },
+      );
+      expect(reportedErrors).toEqual([expectedError]);
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
   });
 });
 

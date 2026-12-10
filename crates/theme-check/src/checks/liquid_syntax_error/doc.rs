@@ -39,9 +39,9 @@ fn has_nested_doc_tag(body: &str) -> bool {
     false
 }
 
-pub fn check_doc_parser_error(error: &ParseError, cx: &mut Context, source: &str) {
+pub fn check_doc_parser_error(error: &ParseError, cx: &mut Context, source: &str) -> bool {
     if !is_doc_parser_error(error, source) {
-        return;
+        return false;
     }
 
     let (start, end) = resolve_error_location(error, source);
@@ -52,16 +52,18 @@ pub fn check_doc_parser_error(error: &ParseError, cx: &mut Context, source: &str
     // passthrough.
     if error.message == UNCLOSED_DOC_PARSER_ERROR && has_nested_doc_tag(doc_tag_body(source, start))
     {
-        return cx.report("Nested doc tags are not allowed", Span::new(start, end));
+        cx.report("Nested doc tags are not allowed", Span::new(start, end));
+        return true;
     }
 
     if error.message == UNCLOSED_DOC_PARSER_ERROR
         && has_ruby_accepted_raw_tag_closer_with_markup(source, "doc", start)
     {
-        return;
+        return true;
     }
 
     cx.report(&error.message, Span::new(start, end));
+    true
 }
 
 /// The body of a raw tag is everything after its opening `{% ... %}`. For an unclosed tag that

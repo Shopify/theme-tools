@@ -28,9 +28,9 @@ pub fn check_raw_tag(node: &LiquidRawTag, cx: &mut Context) {
     }
 }
 
-pub fn check_raw_parser_error(error: &ParseError, cx: &mut Context, source: &str) {
+pub fn check_raw_parser_error(error: &ParseError, cx: &mut Context, source: &str) -> bool {
     if !RAW_PARSER_ERROR_MESSAGES.contains(&error.message.as_str()) {
-        return;
+        return false;
     }
 
     let (start, end) = resolve_error_location(error, source);
@@ -38,14 +38,15 @@ pub fn check_raw_parser_error(error: &ParseError, cx: &mut Context, source: &str
     if error.message == UNCLOSED_RAW_PARSER_ERROR
         && has_ruby_accepted_raw_tag_closer_with_markup(source, "raw", start)
     {
-        return;
+        return true;
     }
 
     if error.message == UNMATCHED_RAW_CLOSE_PARSER_ERROR
         && has_ruby_accepted_inert_comment_body_closer(source, "raw", start)
     {
-        return;
+        return true;
     }
 
     cx.report(&error.message, Span::new(start, end));
+    true
 }

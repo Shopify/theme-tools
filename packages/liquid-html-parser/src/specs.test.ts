@@ -13,7 +13,7 @@ import { nonTraversableProperties } from './types';
  * With UPDATE_SPECS=1, it writes each case's ast or error from this parser instead.
  */
 
-type Parse = 'html' | 'liquid';
+type Parse = 'html' | 'liquid' | 'liquid-strict';
 type Start = [line: number, character: number];
 
 interface SpecPosition {
@@ -36,7 +36,12 @@ interface Case {
 
 const specsDir = resolve(__dirname, '../../../specs/parser');
 const caseKeys = ['name', 'source', 'parse', 'ast', 'error'];
-const parsers = { html: toLiquidHtmlAST, liquid: toLiquidAST };
+const parsers = {
+  html: toLiquidHtmlAST,
+  liquid: toLiquidAST,
+  'liquid-strict': (source: string) =>
+    toLiquidAST(source, { allowUnclosedDocumentNode: false, mode: 'tolerant' }),
+};
 const update = !!process.env.UPDATE_SPECS;
 
 for (const specFile of readdirSync(specsDir).filter((f) => f.endsWith('.yml'))) {

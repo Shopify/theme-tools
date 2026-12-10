@@ -63,7 +63,7 @@ export const rawRaw: TagDefinitionRaw<void> = {
 export const javascriptRaw: TagDefinitionRaw<void> = {
   kind: TagKind.Raw,
   body: LIQUID_RAW_BODY,
-  parseLiquidInBody: true,
+  parseLiquidInBody: false,
   parse: parseNoMarkup,
 };
 
@@ -84,6 +84,6 @@ export const styleRaw: TagDefinitionRaw<void> = {
 export const stylesheetRaw: TagDefinitionRaw<void> = {
   kind: TagKind.Raw,
   body: LIQUID_RAW_BODY,
-  parseLiquidInBody: true,
+  parseLiquidInBody: false,
   parse: parseNoMarkup,
 };

@@ -1425,3 +1425,186 @@ cases:
         message: "Syntax error in 'assign' tag"
         start: [2, 0]
         highlight: "{% assign = x = [0] %}"
+  - name: accepts valid Liquid inside malformed HTML
+    files:
+      snippets/test.liquid: "<div>{% if a %}</div>{% endif %}"
+  - name: accepts valid Liquid in non-HTML Liquid files
+    files:
+      assets/app.js.liquid: "var s = '</div>'; {{ x }}"
+  - name: reports Liquid syntax errors behind malformed HTML
+    files:
+      snippets/test.liquid: "<div>{% assign = 1 %}"
+    offenses:
+      - file: snippets/test.liquid
+        message: "Syntax error in 'assign' tag"
+        start: [0, 5]
+        highlight: "{% assign = 1 %}"
+  - name: reports Liquid syntax errors behind misnested HTML
+    files:
+      snippets/test.liquid: "<div><span></div>{% assign = 1 %}"
+    offenses:
+      - file: snippets/test.liquid
+        message: "Syntax error in 'assign' tag"
+        start: [0, 17]
+        highlight: "{% assign = 1 %}"
+  - name: reports unclosed if block tag
+    files:
+      snippets/test.liquid: "{% if x %}"
+    offenses:
+      - file: snippets/test.liquid
+        message: "Attempting to end parsing before LiquidTag 'if' was closed"
+        start: [0, 0]
+        highlight: "{% if x %}"
+  - name: reports unclosed for block tag
+    files:
+      snippets/card.liquid: "{% for %}"
+    offenses:
+      - file: snippets/card.liquid
+        message: "Attempting to end parsing before LiquidTag 'for' was closed"
+        start: [0, 0]
+        highlight: "{% for %}"
+  - name: reports unclosed schema raw tag
+    files:
+      sections/test.liquid: "{% schema %}{}"
+    offenses:
+      - file: sections/test.liquid
+        message: "Attempting to end parsing before LiquidRawTag 'schema' was closed"
+        start: [0, 0]
+        highlight: "{% schema %}"
+  - name: reports unclosed stylesheet raw tag
+    files:
+      sections/test.liquid: "{% stylesheet %}a{}"
+    offenses:
+      - file: sections/test.liquid
+        message: "Attempting to end parsing before LiquidRawTag 'stylesheet' was closed"
+        start: [0, 0]
+        highlight: "{% stylesheet %}"
+  - name: reports unclosed style raw tag
+    files:
+      sections/test.liquid: "{% style %}a{}"
+    offenses:
+      - file: sections/test.liquid
+        message: "Attempting to end parsing before LiquidRawTag 'style' was closed"
+        start: [0, 0]
+        highlight: "{% style %}"
+  - name: accepts closing markup on schema, stylesheet and style tags
+    files:
+      sections/test.liquid: "{% schema %}{}{% endschema foo %}{% stylesheet %}a{}{% endstylesheet foo %}{% style %}a{}{% endstyle foo %}"
+  - name: reports unclosed if block tag inside liquid block
+    files:
+      snippets/test.liquid: |-
+        {% liquid
+          if x
+        %}
+    offenses:
+      - file: snippets/test.liquid
+        message: "Unclosed block tag 'if' in {% liquid %} block"
+        start: [0, 0]
+        highlight: |-
+          {% liquid
+            if x
+          %}
+  - name: reports unclosed output delimiter
+    files:
+      snippets/test.liquid: "{{ x "
+    offenses:
+      - file: snippets/test.liquid
+        message: "Expected LiquidVariableOutputClose but got EndOfInput"
+        start: [0, 4]
+        highlight: " "
+  - name: reports unclosed tag delimiter
+    files:
+      snippets/test.liquid: "{% if x "
+    offenses:
+      - file: snippets/test.liquid
+        message: "Expected LiquidTagClose but got EndOfInput"
+        start: [0, 7]
+        highlight: " "
+  - name: reports unexpected else in capture
+    files:
+      snippets/test.liquid: "{% capture x %}a{% else %}b{% endcapture %}"
+    offenses:
+      - file: snippets/test.liquid
+        message: "Attempting to open LiquidBranch 'else' before LiquidTag 'capture' was closed"
+        start: [0, 0]
+        highlight: "{% capture x %}"
+  - name: reports wrong end tag
+    files:
+      snippets/test.liquid: "{% if x %}{% endfor %}"
+    offenses:
+      - file: snippets/test.liquid
+        message: "Attempting to close LiquidTag 'for' before LiquidTag 'if' was closed"
+        start: [0, 0]
+        highlight: "{% if x %}"
+  - name: reports standalone endif tag
+    files:
+      snippets/test.liquid: "{% endif %}"
+    offenses:
+      - file: snippets/test.liquid
+        message: "Attempting to close LiquidTag 'if' before it was opened without a matching 'if'"
+        start: [0, 0]
+        highlight: "{% endif %"
+  - name: ignores literal Liquid-like end tags inside javascript raw body
+    files:
+      sections/test.liquid: "{% javascript %}const example = '{% endif %}';{% endjavascript %}"
+    offenses: []
+  - name: ignores literal Liquid-like block tags inside javascript raw body
+    files:
+      sections/test.liquid: "{% javascript %}const example = '{% if x %}';{% endjavascript %}"
+    offenses: []
+  - name: ignores literal Liquid-like end tags inside stylesheet raw body
+    files:
+      sections/test.liquid: "{% stylesheet %}/* {% endif %} */{% endstylesheet %}"
+    offenses: []
+  - name: reports invalid javascript opener even when body contains literal Liquid-like end tags
+    files:
+      sections/test.liquid: "{% javascript bad %}{% endif %}{% endjavascript %}"
+    offenses:
+      - file: sections/test.liquid
+        message: "Syntax Error in 'javascript' - Valid syntax: javascript"
+        start: [0, 0]
+        highlight: "{% javascript bad %}"
+  - name: reports invalid stylesheet opener even when body contains literal Liquid-like end tags
+    files:
+      sections/test.liquid: "{% stylesheet bad %}{% endif %}{% endstylesheet %}"
+    offenses:
+      - file: sections/test.liquid
+        message: "'stylesheet' tag can only accept the string argument 'scss' in \"bad\""
+        start: [0, 0]
+        highlight: "{% stylesheet bad %}"
+  - name: still reports syntax error inside style tag body
+    files:
+      sections/test.liquid: "{% style %}{% endif %}{% endstyle %}"
+    offenses:
+      - file: sections/test.liquid
+        message: "Attempting to close LiquidTag 'if' before it was opened without a matching 'if'"
+        start: [0, 11]
+        highlight: "{% endif %}"
+  - name: does not let commented javascript tag hide a real endif error
+    files:
+      sections/test.liquid: "{% comment %}{% javascript %}{% endcomment %}{% endif %}{% endjavascript %}"
+    offenses:
+      - file: sections/test.liquid
+        message: "Attempting to close LiquidTag 'if' before it was opened without a matching 'if'"
+        start: [0, 45]
+        highlight: "{% endif %}"
+  - name: ignores literal end tags followed by an unfinished output inside javascript raw body
+    files:
+      sections/test.liquid: "{% javascript %}const a = '{% endif %}'; const b = '{{';{% endjavascript %}"
+    offenses: []
+  - name: ignores literal end tags preceded by an unfinished output inside javascript raw body
+    files:
+      sections/test.liquid: "{% javascript %}const b = '{{'; const a = '{% endif %}';{% endjavascript %}"
+    offenses: []
+  - name: ignores literal end tags followed by an unfinished output inside stylesheet raw body
+    files:
+      sections/test.liquid: "{% stylesheet %}.a { content: '{% endif %}'; } /* {{ */{% endstylesheet %}"
+    offenses: []
+  - name: still reports standalone endif after a javascript block containing an unfinished output
+    files:
+      sections/test.liquid: "{% javascript %}const b = '{{';{% endjavascript %}{% endif %}"
+    offenses:
+      - file: sections/test.liquid
+        message: "Attempting to close LiquidTag 'if' before it was opened without a matching 'if'"
+        start: [0, 50]
+        highlight: "{% endif %"

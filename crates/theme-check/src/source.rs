@@ -62,6 +62,11 @@ impl<'a> SourceCode<'a> {
         matches!(self.ast, Ast::Liquid(Err(_)) | Ast::Json(Err(_)))
     }
 
+    /// Strict Liquid-only AST (HTML ignored as text, Liquid blocks must close).
+    pub fn liquid_only_ast(&self) -> Result<Document<'a>, liquid_parser::ParseError> {
+        liquid_parser::parse_liquid_strict(self.source)
+    }
+
     /// `getPosition(source, index)` for a UTF-8 byte offset, in UTF-16 units like TS.
     pub fn position(&self, byte: usize) -> Position {
         self.lines

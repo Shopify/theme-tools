@@ -90,8 +90,8 @@ export function blockTagSyntaxError(
   if (hasSkippedCharacters(rawMarkup(node))) return syntaxProblem(node.position, SYNTAX_ERROR);
 }
 
-export function checkBlockParserError(error: Error, context: Context, source: string): void {
-  if (!BLOCK_PARSER_ERROR_MESSAGES.has(error.message)) return;
+export function checkBlockParserError(error: Error, context: Context, source: string): boolean {
+  if (!BLOCK_PARSER_ERROR_MESSAGES.has(error.message)) return false;
 
   const [startIndex, endIndex] = error.message.includes(
     "Unclosed block tag 'block' in {% liquid %} block",
@@ -107,6 +107,7 @@ export function checkBlockParserError(error: Error, context: Context, source: st
     startIndex,
     endIndex,
   });
+  return true;
 }
 
 function syntaxProblem(position: Position, message: string): Problem<SourceCodeType.LiquidHtml> {

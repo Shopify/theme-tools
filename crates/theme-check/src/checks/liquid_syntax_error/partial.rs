@@ -40,9 +40,9 @@ pub fn check_partial_tag(node: &LiquidTag, cx: &mut Context) {
     }
 }
 
-pub fn check_partial_parser_error(error: &ParseError, cx: &mut Context, source: &str) {
+pub fn check_partial_parser_error(error: &ParseError, cx: &mut Context, source: &str) -> bool {
     if !PARTIAL_PARSER_ERROR_MESSAGES.contains(&error.message.as_str()) {
-        return;
+        return false;
     }
 
     let (start, end) = if error
@@ -61,4 +61,5 @@ pub fn check_partial_parser_error(error: &ParseError, cx: &mut Context, source: 
         &error.message
     };
     cx.report(message, Span::new(start, end));
+    true
 }

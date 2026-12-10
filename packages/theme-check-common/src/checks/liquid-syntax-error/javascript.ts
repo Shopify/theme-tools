@@ -27,15 +27,19 @@ export function checkJavascriptTag(node: LiquidRawTag, context: Context): void {
   });
 }
 
-export function checkJavascriptParserError(error: Error, context: Context, source: string): void {
-  if (!hasJavascriptParserTag(source)) return;
+export function checkJavascriptParserError(
+  error: Error,
+  context: Context,
+  source: string,
+): boolean {
+  if (!hasJavascriptParserTag(source)) return false;
 
   if (error.message === UNOPENED_PARSER_ERROR) {
     reportParserError(error, context, source, UNKNOWN_END_ERROR);
-    return;
+    return true;
   }
 
-  if (error.message !== UNCLOSED_PARSER_ERROR) return;
+  if (error.message !== UNCLOSED_PARSER_ERROR) return false;
 
   const invalidOpening = findInvalidJavascriptOpening(source);
   if (invalidOpening) {
@@ -44,16 +48,17 @@ export function checkJavascriptParserError(error: Error, context: Context, sourc
       startIndex: invalidOpening.start,
       endIndex: invalidOpening.end,
     });
-    return;
+    return true;
   }
 
   const [startIndex, endIndex] = resolveErrorLocation(error, source);
 
   // Ruby accepts markup on the closing javascript tag, while the local raw-tag
   // scanner only recognizes bare closing tags. Treat that parser gap as valid.
-  if (hasJavascriptClosingTagAfter(source, startIndex)) return;
+  if (hasJavascriptClosingTagAfter(source, startIndex)) return true;
 
   context.report({ message: UNCLOSED_ERROR, startIndex, endIndex });
+  return true;
 }
 
 function reportParserError(error: Error, context: Context, source: string, message: string): void {

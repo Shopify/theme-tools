@@ -1,5 +1,5 @@
 cases:
-  - name: should parse raw-like tags (1)
+  - name: should parse javascript tag body as literal text
     source: "
 
       \            {% javascript %}
@@ -93,26 +93,13 @@ cases:
 
                 \            "
             nodes:
-              - type: LiquidTag
-                name: liquid
-                whitespaceStart: ""
-                whitespaceEnd: ""
-                blockStartPosition:
-                  start: [2, 14]
-                  text: |-
-                    {% liquid
-                                    assign x = 1
-                                    assign x = 2
-                                  %}
-                markupPosition:
-                  start: [2, 23]
-                  text: "
-
-                    \                assign x = 1
-
-                    \                assign x = 2
-
-                    \              "
+              - type: TextNode
+                value: |-
+                  {% liquid
+                                  assign x = 1
+                                  assign x = 2
+                                %}
+                                /* comment string */
                 position:
                   start: [2, 14]
                   text: |-
@@ -120,50 +107,7 @@ cases:
                                     assign x = 1
                                     assign x = 2
                                   %}
-                markup:
-                  - type: LiquidTag
-                    name: assign
-                    whitespaceStart: ""
-                    whitespaceEnd: ""
-                    blockStartPosition: { start: [3, 16], text: assign x = 1 }
-                    markupPosition: { start: [3, 23], text: x = 1 }
-                    position: { start: [3, 16], text: assign x = 1 }
-                    markup:
-                      type: AssignMarkup
-                      name: x
-                      position: { start: [3, 23], text: x = 1 }
-                      value:
-                        type: LiquidVariable
-                        rawSource: "1"
-                        position: { start: [3, 27], text: "1" }
-                        expression:
-                          type: Number
-                          value: "1"
-                          position: { start: [3, 27], text: "1" }
-                        filters: []
-                  - type: LiquidTag
-                    name: assign
-                    whitespaceStart: ""
-                    whitespaceEnd: ""
-                    blockStartPosition: { start: [4, 16], text: assign x = 2 }
-                    markupPosition: { start: [4, 23], text: x = 2 }
-                    position: { start: [4, 16], text: assign x = 2 }
-                    markup:
-                      type: AssignMarkup
-                      name: x
-                      position: { start: [4, 23], text: x = 2 }
-                      value:
-                        type: LiquidVariable
-                        rawSource: "2"
-                        position: { start: [4, 27], text: "2" }
-                        expression:
-                          type: Number
-                          value: "2"
-                          position: { start: [4, 27], text: "2" }
-                        filters: []
-              - type: TextNode
-                value: /* comment string */
-                position: { start: [6, 14], text: /* comment string */ }
+                                  /* comment string */
   - name: should parse raw-like tags (2)
     source: "
 
@@ -781,7 +725,7 @@ cases:
               - type: TextNode
                 value: '{"key": "value"}'
                 position: { start: [0, 12], text: '{"key": "value"}' }
-  - name: should parse javascript tag with Liquid in body
+  - name: should keep Liquid syntax literal inside javascript tag body
     source: "{% javascript %}var x = {{ value }};{% endjavascript %}"
     parse: [html]
     ast:
@@ -807,27 +751,8 @@ cases:
             position: { start: [0, 16], text: "var x = {{ value }};" }
             nodes:
               - type: TextNode
-                value: var x =
-                position: { start: [0, 16], text: var x = }
-              - type: LiquidVariableOutput
-                whitespaceStart: ""
-                whitespaceEnd: ""
-                markupPosition: { start: [0, 26], text: " value " }
-                position: { start: [0, 24], text: "{{ value }}" }
-                markup:
-                  type: LiquidVariable
-                  rawSource: value
-                  position: { start: [0, 27], text: "value " }
-                  expression:
-                    type: VariableLookup
-                    name: value
-                    position: { start: [0, 27], text: value }
-                    lookups: []
-                    lookupModes: []
-                  filters: []
-              - type: TextNode
-                value: ;
-                position: { start: [0, 35], text: ; }
+                value: var x = {{ value }};
+                position: { start: [0, 16], text: "var x = {{ value }};" }
   - name: should parse doc tag with param content
     source: "{% doc %}@param {String} name - description{% enddoc %}"
     parse: [liquid]
@@ -1712,7 +1637,7 @@ cases:
             - type: TextNode
               value: ok
               position: { start: [0, 56], text: ok }
-  - name: does not duplicate a straddling {{ into both a Liquid-in-body raw body and a sibling
+  - name: does not duplicate a straddling {{ into both a raw body and a sibling
     source: "{% stylesheet %}{{ invalid {% endstylesheet %}{{ 1 }}"
     parse: [html]
     ast:

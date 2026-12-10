@@ -1,6 +1,7 @@
 import { expect, it, describe } from 'vitest';
-import { toLiquidHtmlAST } from './ast';
+import { toLiquidAST, toLiquidHtmlAST } from './ast';
 import type { LiquidHtmlNode } from './ast';
+import { NodeTypes } from './types';
 import { deepGet } from './utils';
 
 describe('Unit: Stage 2 (AST)', () => {
@@ -83,6 +84,97 @@ describe('Unit: Stage 2 (AST)', () => {
     it('should reject an unclosed HTML comment', () => {
       expect(() => toLiquidHtmlAST('<!-- {{ b }}', options)).to.throw(
         /Attempting to end parsing before HtmlComment '<!--' was closed/,
+      );
+    });
+  });
+
+  describe('toLiquidAST(source, { allowUnclosedDocumentNode: false, mode: "tolerant" })', () => {
+    const parseLiquidStrict = (source: string) =>
+      toLiquidAST(source, { allowUnclosedDocumentNode: false, mode: 'tolerant' });
+    const expectPath = makeExpectPath('toLiquidAST strict');
+
+    it('keeps malformed HTML as text while parsing Liquid tags', () => {
+      ast = parseLiquidStrict('<div>{% if a %}</div>{% endif %}');
+      expect(ast.children).toHaveLength(2);
+      expectPath(ast, 'children.0.type').to.eql(NodeTypes.TextNode);
+      expectPath(ast, 'children.1.type').to.eql(NodeTypes.LiquidTag);
+      expectPath(ast, 'children.1.name').to.eql('if');
+    });
+
+    it('exposes malformed Liquid tags even after unclosed HTML', () => {
+      ast = parseLiquidStrict('<div>{% assign = 1 %}');
+      expect(ast.children).toHaveLength(2);
+      expectPath(ast, 'children.1.type').to.eql(NodeTypes.LiquidTag);
+      expectPath(ast, 'children.1.name').to.eql('assign');
+      expectPath(ast, 'children.1.markup').to.eql('= 1');
+    });
+
+    it('rejects unclosed Liquid blocks, raw tags, delimiters, and mismatched tags', () => {
+      expect(() => parseLiquidStrict('<div>{% if a %}</div>')).to.throw(
+        /Attempting to end parsing before LiquidTag 'if' was closed/,
+      );
+      expect(() => parseLiquidStrict('{% raw %}hello')).to.throw(
+        /Attempting to end parsing before LiquidRawTag 'raw' was closed/,
+      );
+      expect(() => parseLiquidStrict('{{ x')).to.throw();
+      expect(() => parseLiquidStrict('{% if a')).to.throw();
+      expect(() => parseLiquidStrict('{% if a %}{% endfor %}')).to.throw();
+      expect(() => parseLiquidStrict('{% endif %}')).to.throw();
+      expect(() => parseLiquidStrict('{% capture x %}{% else %}{% endcapture %}')).to.throw();
+
+      ast = parseLiquidStrict('{% liquid\n  if a\n%}');
+      expectPath(ast, 'children.0.type').to.eql(NodeTypes.LiquidTag);
+      expectPath(ast, 'children.0.name').to.eql('liquid');
+      expectPath(ast, 'children.0.reason').to.eql("Unclosed block tag 'if' in {% liquid %} block");
+    });
+
+    it('treats javascript and stylesheet bodies as literal text by default across parse modes', () => {
+      const jsSource = `{% javascript %}const a = '{% endif %}'; const b = '{{';{% endjavascript %}`;
+      for (const parseFn of [toLiquidHtmlAST, toLiquidAST, parseLiquidStrict]) {
+        ast = parseFn(jsSource);
+        expectPath(ast, 'children.0.type').to.eql(NodeTypes.LiquidRawTag);
+        expectPath(ast, 'children.0.name').to.eql('javascript');
+        expectPath(ast, 'children.0.body.value').to.eql(`const a = '{% endif %}'; const b = '{{';`);
+        expectPath(ast, 'children.0.body.nodes').to.have.lengthOf(1);
+        expectPath(ast, 'children.0.body.nodes.0.type').to.eql(NodeTypes.TextNode);
+      }
+
+      const cssSource = `{% stylesheet %}/* {% endif %} {{ */{% endstylesheet %}`;
+      for (const parseFn of [toLiquidHtmlAST, toLiquidAST, parseLiquidStrict]) {
+        ast = parseFn(cssSource);
+        expectPath(ast, 'children.0.type').to.eql(NodeTypes.LiquidRawTag);
+        expectPath(ast, 'children.0.name').to.eql('stylesheet');
+        expectPath(ast, 'children.0.body.value').to.eql('/* {% endif %} {{ */');
+        expectPath(ast, 'children.0.body.nodes').to.have.lengthOf(1);
+        expectPath(ast, 'children.0.body.nodes.0.type').to.eql(NodeTypes.TextNode);
+      }
+
+      // Leading text exercises the non-prefix tokenizer path too.
+      ast = parseLiquidStrict(`hello ${jsSource}`);
+      expectPath(ast, 'children.1.type').to.eql(NodeTypes.LiquidRawTag);
+      expectPath(ast, 'children.1.body.nodes.0.type').to.eql(NodeTypes.TextNode);
+
+      // Standalone closing tags after literal raw tags or comments still fail.
+      expect(() =>
+        parseLiquidStrict(`{% javascript %}const b = '{{';{% endjavascript %}{% endif %}`),
+      ).to.throw(/Attempting to close LiquidTag 'if' before it was opened/);
+      expect(() =>
+        parseLiquidStrict(
+          `{% comment %}{% javascript %}{% endcomment %}{% endif %}{% endjavascript %}`,
+        ),
+      ).to.throw(/Attempting to close LiquidTag 'if' before it was opened/);
+
+      // {% style %} still parses Liquid inside its body.
+      expect(() => parseLiquidStrict(`{% style %}{% endif %}{% endstyle %}`)).to.throw(
+        /Attempting to close LiquidTag 'if' before it was opened/,
+      );
+
+      // Unclosed javascript / stylesheet raw tags still fail.
+      expect(() => parseLiquidStrict(`{% javascript %}const a = 1;`)).to.throw(
+        /Attempting to end parsing before LiquidRawTag 'javascript' was closed/,
+      );
+      expect(() => parseLiquidStrict(`{% stylesheet %}.a {}`)).to.throw(
+        /Attempting to end parsing before LiquidRawTag 'stylesheet' was closed/,
       );
     });
   });

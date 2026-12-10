@@ -10,8 +10,8 @@ export const UNMATCHED_RAW_CLOSE_PARSER_ERROR =
 const UNCLOSED_COMMENT_PARSER_ERROR =
   "Attempting to end parsing before LiquidRawTag 'comment' was closed";
 
-export function checkCommentTag(error: Error, context: Context, source: string): void {
-  if (!isCommentParserError(error, source)) return;
+export function checkCommentTag(error: Error, context: Context, source: string): boolean {
+  if (!isCommentParserError(error, source)) return false;
 
   const [startIndex, endIndex] = resolveErrorLocation(error, source);
 
@@ -20,14 +20,14 @@ export function checkCommentTag(error: Error, context: Context, source: string):
     hasNestedCommentTag(commentTagBody(source, startIndex))
   ) {
     context.report({ message: COMMENT_RAW_BODY_ERROR, startIndex, endIndex });
-    return;
+    return true;
   }
 
   if (
     error.message === UNMATCHED_COMMENT_CLOSE_PARSER_ERROR &&
     hasRubyAcceptedInertCommentBodyCloser(source, 'comment', startIndex)
   ) {
-    return;
+    return true;
   }
 
   context.report({
@@ -35,6 +35,7 @@ export function checkCommentTag(error: Error, context: Context, source: string):
     startIndex,
     endIndex,
   });
+  return true;
 }
 
 // The body of a raw tag is everything after its opening `{% ... %}`. For an

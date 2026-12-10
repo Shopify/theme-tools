@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use liquid_ast::*;
 
 use crate::markup::{tokenize_markup, MarkupParser, PResult};
-use crate::raw_body::{find_raw_body_end, rule_for};
+use crate::raw_body::{find_raw_body_end, is_literal, rule_for};
 use crate::tags::{self, TagKind};
 use crate::tokenizer::{
     tokenize_slice, tokenize_with, RawBodyEnds, RawTags, Token, TokenType as TT, TokenizeOptions,
@@ -886,7 +886,7 @@ impl<'a> Parser<'a> {
                 body_start,
                 body_start + body.len(),
             ),
-            "javascript" | "style" | "stylesheet" => self.parse_liquid_in_range(body_end)?,
+            _ if !is_literal(tag_name) => self.parse_liquid_in_range(body_end)?,
             _ if body_start >= body_end => Vec::new(),
             _ => filter_children(
                 self.source,

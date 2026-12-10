@@ -50,8 +50,8 @@ function hasNestedDocTag(body: string): boolean {
   return false;
 }
 
-export function checkDocParserError(error: Error, context: Context, source: string): void {
-  if (!isDocParserError(error, source)) return;
+export function checkDocParserError(error: Error, context: Context, source: string): boolean {
+  if (!isDocParserError(error, source)) return false;
 
   const [startIndex, endIndex] = resolveErrorLocation(error, source);
 
@@ -68,17 +68,18 @@ export function checkDocParserError(error: Error, context: Context, source: stri
       startIndex,
       endIndex,
     });
-    return;
+    return true;
   }
 
   if (
     error.message === UNCLOSED_DOC_PARSER_ERROR &&
     hasRubyAcceptedRawTagCloserWithMarkup(source, 'doc', startIndex)
   ) {
-    return;
+    return true;
   }
 
   context.report({ message: error.message, startIndex, endIndex });
+  return true;
 }
 
 // The body of a raw tag is everything after its opening `{% ... %}`. For an
