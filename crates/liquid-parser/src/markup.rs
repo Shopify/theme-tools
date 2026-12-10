@@ -149,7 +149,7 @@ pub fn tokenize_markup(markup: &str, start_offset: usize) -> Vec<MarkupToken<'_>
             push!(kind, end);
         }
         match (ch, next) {
-            (b'=', b'=') | (b'!', b'=') => push!(T::Equality, pos + 2),
+            (b'=', b'=') | (b'!', b'=') | (b'<', b'>') => push!(T::Equality, pos + 2),
             (b'>', b'=') | (b'<', b'=') => push!(T::Comparison, pos + 2),
             (b'.', b'.') => push!(T::DotDot, pos + 2),
             _ => {}
@@ -193,7 +193,7 @@ pub(crate) fn literal_keyword(s: &str) -> Option<&'static str> {
 }
 
 fn is_comparison_op(s: &str) -> Option<&'static str> {
-    ["==", "!=", "<", ">", "<=", ">=", "contains"]
+    ["==", "!=", "<>", "<", ">", "<=", ">=", "contains"]
         .into_iter()
         .find(|op| *op == s)
 }
@@ -674,6 +674,23 @@ mod tests {
                 ("Comparison", "contains", 24),
                 ("String", "'x'", 33),
                 ("EndOfString", "", 39),
+            ]
+        );
+    }
+
+    #[test]
+    fn tokenizes_alternate_not_equal() {
+        let kinds: Vec<_> = tokenize_markup("a <> b", 0)
+            .iter()
+            .map(|t| (t.kind.as_str(), t.value, t.start))
+            .collect();
+        assert_eq!(
+            kinds,
+            vec![
+                ("Id", "a", 0),
+                ("Equality", "<>", 2),
+                ("Id", "b", 5),
+                ("EndOfString", "", 6),
             ]
         );
     }

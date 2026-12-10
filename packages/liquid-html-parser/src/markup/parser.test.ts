@@ -545,6 +545,13 @@ describe('Unit: MarkupParser.logicalExpr', () => {
       expect(result.comparator).toBe(Comparators.NOT_EQUAL);
     });
 
+    it('parses a <> b', () => {
+      const result = parseLogical('a <> b');
+      expect(isComparison(result)).toBe(true);
+      if (!isComparison(result)) return;
+      expect(result.comparator).toBe(Comparators.NOT_EQUAL_ALT);
+    });
+
     it('parses a > b', () => {
       const result = parseLogical('a > b');
       expect(isComparison(result)).toBe(true);

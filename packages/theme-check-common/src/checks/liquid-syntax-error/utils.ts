@@ -550,6 +550,46 @@ export function hasRubyAcceptedAssignLhsExtraIdentifier(markup: string): boolean
 }
 
 /**
+ * Returns +true+ for a Ruby-accepted leading +=+ before +<id> = <rhs>+.
+ *
+ * Ruby Liquid's +Assign::Syntax+ regex is unanchored (+/(var)\s*=\s*(.*)/+),
+ * so +{% assign = x = x | plus: 1 %}+ parses with LHS +x+ and RHS +x | plus: 1+.
+ */
+export function hasRubyAcceptedAssignLeadingEquals(markup: string): boolean {
+  if (hasSkippedCharacters(markup)) return false;
+
+  const tokens = meaningfulTokens(markup);
+  if (
+    tokens.length < 3 ||
+    tokens[0].type !== MarkupTokenType.Equality ||
+    tokens[0].value !== '=' ||
+    tokens[1].type !== MarkupTokenType.Id ||
+    tokens[2].type !== MarkupTokenType.Equality ||
+    tokens[2].value !== '='
+  ) {
+    return false;
+  }
+
+  if (tokens.length === 3) return true;
+  const parser = markupParserForTokens(tokens.slice(3), markup);
+  try {
+    const variable = parser.liquidVariable();
+    if (!parser.isAtEnd()) return false;
+    if (
+      variable.expression.type === NodeTypes.BooleanExpression &&
+      (variable.expression.condition.type === NodeTypes.Comparison ||
+        variable.expression.condition.type === NodeTypes.LogicalExpression)
+    ) {
+      return false;
+    }
+    if (variableHasBareArrayAccess(variable)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Returns +true+ for Ruby-accepted +include+ markup.
  *
  * The JavaScript parser normally expects include snippets to be strings.

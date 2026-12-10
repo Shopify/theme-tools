@@ -8,6 +8,7 @@ import {
   hasRubyAcceptedFilterArgumentTrailingComma,
   hasRubyAcceptedEmptyAssignRhs,
   hasRubyAcceptedAssignLhsExtraIdentifier,
+  hasRubyAcceptedAssignLeadingEquals,
   rawMarkup,
 } from './utils';
 
@@ -17,6 +18,7 @@ export function checkAssignTag(node: LiquidTag, context: Context): void {
     if (hasRubyAcceptedEmptyFirstFilterArgument(node.markup)) return;
     if (hasRubyAcceptedFilterArgumentTrailingComma(node.markup)) return;
     if (hasRubyAcceptedAssignLhsExtraIdentifier(node.markup)) return;
+    if (hasRubyAcceptedAssignLeadingEquals(node.markup)) return;
 
     context.report({
       message: `Syntax error in 'assign' tag`,
@@ -51,6 +53,7 @@ export function checkAssignTag(node: LiquidTag, context: Context): void {
   if (hasRubyAcceptedEmptyFirstFilterArgument(raw)) return;
   if (hasRubyAcceptedFilterArgumentTrailingComma(raw)) return;
   if (hasRubyAcceptedAssignLhsExtraIdentifier(raw)) return;
+  if (hasRubyAcceptedAssignLeadingEquals(raw)) return;
 
   const parsedRaw = node.source.slice(markup.position.start, node.markupPosition.end);
   if (hasSkippedCharacters(parsedRaw)) {

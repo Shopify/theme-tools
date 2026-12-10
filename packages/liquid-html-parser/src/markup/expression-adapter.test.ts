@@ -97,6 +97,15 @@ describe('Unit: expression-adapter', () => {
       expect(result.comparator).toBe(Comparators.NOT_EQUAL);
     });
 
+    it('converts comparison with <> operator', () => {
+      const a = makeVar('a', 0, 1, 'test');
+      const b = makeVar('b', 5, 6, 'test');
+      const bin = makeComparison(a, EqualityOperator.NotEqualAlt, b, 'test');
+      const result = adaptConditional(bin) as LiquidComparison;
+      expect(result.type).toBe(NodeTypes.Comparison);
+      expect(result.comparator).toBe(Comparators.NOT_EQUAL_ALT);
+    });
+
     it('converts comparison with < operator', () => {
       const a = makeVar('a', 0, 1, 'test');
       const b = makeVar('b', 5, 6, 'test');

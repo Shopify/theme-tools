@@ -2205,3 +2205,217 @@ cases:
           markupPosition: { start: [0, 11], text: "'featured', product: products | first " }
           position: { start: [0, 0], text: "{% section 'featured', product: products | first %}" }
           reason: unexpected tokens after markup
+  - name: should parse <> not-equal comparison operator in if tag
+    source: "{% if a <> b %}{% endif %}"
+    parse: [html, liquid]
+    ast:
+      type: Document
+      name: "#document"
+      position: { start: [0, 0], text: "{% if a <> b %}{% endif %}" }
+      children:
+        - type: LiquidTag
+          name: if
+          whitespaceStart: ""
+          whitespaceEnd: ""
+          delimiterWhitespaceStart: ""
+          delimiterWhitespaceEnd: ""
+          blockStartPosition: { start: [0, 0], text: "{% if a <> b %}" }
+          blockEndPosition: { start: [0, 15], text: "{% endif %}" }
+          markupPosition: { start: [0, 6], text: "a <> b " }
+          position: { start: [0, 0], text: "{% if a <> b %}{% endif %}" }
+          markup:
+            type: Comparison
+            comparator: "<>"
+            position: { start: [0, 6], text: "a <> b" }
+            left:
+              type: VariableLookup
+              name: a
+              position: { start: [0, 6], text: a }
+              lookups: []
+              lookupModes: []
+            right:
+              type: VariableLookup
+              name: b
+              position: { start: [0, 11], text: b }
+              lookups: []
+              lookupModes: []
+          children:
+            - type: LiquidBranch
+              name: null
+              markup: ""
+              whitespaceStart: ""
+              whitespaceEnd: ""
+              markupPosition: { start: [0, 15], text: "" }
+              blockStartPosition: { start: [0, 15], text: "" }
+              blockEndPosition: { start: [0, 15], text: "" }
+              position: { start: [0, 15], text: "" }
+              children: []
+  - name: should split known non-raw tag without separating whitespace
+    source: "{% render'card', heading: 'hi' %}"
+    parse: [html, liquid]
+    ast:
+      type: Document
+      name: "#document"
+      position: { start: [0, 0], text: "{% render'card', heading: 'hi' %}" }
+      children:
+        - type: LiquidTag
+          name: render
+          whitespaceStart: ""
+          whitespaceEnd: ""
+          blockStartPosition: { start: [0, 0], text: "{% render'card', heading: 'hi' %}" }
+          markupPosition: { start: [0, 9], text: "'card', heading: 'hi' " }
+          position: { start: [0, 0], text: "{% render'card', heading: 'hi' %}" }
+          markup:
+            type: RenderMarkup
+            variable: null
+            alias: null
+            position: { start: [0, 9], text: "'card', heading: 'hi' " }
+            snippet:
+              type: String
+              single: true
+              value: card
+              position: { start: [0, 9], text: "'card'" }
+            args:
+              - type: NamedArgument
+                name: heading
+                position: { start: [0, 17], text: "heading: 'hi'" }
+                value:
+                  type: String
+                  single: true
+                  value: hi
+                  position: { start: [0, 26], text: "'hi'" }
+  - name: should split branch keyword without separating whitespace
+    source: "{% case mode %}{% when'alpha' %}ok{% endcase %}"
+    parse: [html, liquid]
+    ast:
+      type: Document
+      name: "#document"
+      position: { start: [0, 0], text: "{% case mode %}{% when'alpha' %}ok{% endcase %}" }
+      children:
+        - type: LiquidTag
+          name: case
+          whitespaceStart: ""
+          whitespaceEnd: ""
+          delimiterWhitespaceStart: ""
+          delimiterWhitespaceEnd: ""
+          blockStartPosition: { start: [0, 0], text: "{% case mode %}" }
+          blockEndPosition: { start: [0, 34], text: "{% endcase %}" }
+          markupPosition: { start: [0, 8], text: "mode " }
+          position: { start: [0, 0], text: "{% case mode %}{% when'alpha' %}ok{% endcase %}" }
+          markup:
+            type: VariableLookup
+            name: mode
+            position: { start: [0, 8], text: mode }
+            lookups: []
+            lookupModes: []
+          children:
+            - type: LiquidBranch
+              name: null
+              markup: ""
+              whitespaceStart: ""
+              whitespaceEnd: ""
+              markupPosition: { start: [0, 15], text: "" }
+              blockStartPosition: { start: [0, 15], text: "" }
+              blockEndPosition: { start: [0, 15], text: "" }
+              position: { start: [0, 15], text: "" }
+              children: []
+            - type: LiquidBranch
+              name: when
+              whitespaceStart: ""
+              whitespaceEnd: ""
+              markupPosition: { start: [0, 22], text: "'alpha' " }
+              blockStartPosition: { start: [0, 15], text: "{% when'alpha' %}" }
+              blockEndPosition: { start: [0, 34], text: "" }
+              position: { start: [0, 15], text: "{% when'alpha' %}ok" }
+              markup:
+                - type: String
+                  single: true
+                  value: alpha
+                  position: { start: [0, 22], text: "'alpha'" }
+              children:
+                - type: TextNode
+                  value: ok
+                  position: { start: [0, 32], text: ok }
+  - name: should split closing end tag followed by ASCII punctuation without whitespace
+    source: "{% unless hidden %}shown{% else %}hidden{% endunless} %}"
+    parse: [html, liquid]
+    ast:
+      type: Document
+      name: "#document"
+      position: { start: [0, 0], text: "{% unless hidden %}shown{% else %}hidden{% endunless} %}" }
+      children:
+        - type: LiquidTag
+          name: unless
+          whitespaceStart: ""
+          whitespaceEnd: ""
+          delimiterWhitespaceStart: ""
+          delimiterWhitespaceEnd: ""
+          blockStartPosition: { start: [0, 0], text: "{% unless hidden %}" }
+          blockEndPosition: { start: [0, 40], text: "{% endunless} %}" }
+          markupPosition: { start: [0, 10], text: "hidden " }
+          position: { start: [0, 0], text: "{% unless hidden %}shown{% else %}hidden{% endunless} %}" }
+          markup:
+            type: VariableLookup
+            name: hidden
+            position: { start: [0, 10], text: hidden }
+            lookups: []
+            lookupModes: []
+          children:
+            - type: LiquidBranch
+              name: null
+              markup: ""
+              whitespaceStart: ""
+              whitespaceEnd: ""
+              markupPosition: { start: [0, 19], text: "" }
+              blockStartPosition: { start: [0, 19], text: "" }
+              blockEndPosition: { start: [0, 24], text: "" }
+              position: { start: [0, 19], text: shown }
+              children:
+                - type: TextNode
+                  value: shown
+                  position: { start: [0, 19], text: shown }
+            - type: LiquidBranch
+              name: else
+              markup: ""
+              whitespaceStart: ""
+              whitespaceEnd: ""
+              markupPosition: { start: [0, 32], text: "" }
+              blockStartPosition: { start: [0, 24], text: "{% else %}" }
+              blockEndPosition: { start: [0, 40], text: "" }
+              position: { start: [0, 24], text: "{% else %}hidden" }
+              children:
+                - type: TextNode
+                  value: hidden
+                  position: { start: [0, 34], text: hidden }
+  - name: should not split unknown tag without separating whitespace
+    source: "{% foo'bar' %}"
+    parse: [html, liquid]
+    ast:
+      type: Document
+      name: "#document"
+      position: { start: [0, 0], text: "{% foo'bar' %}" }
+      children:
+        - type: LiquidTag
+          name: foo'bar'
+          markup: ""
+          whitespaceStart: ""
+          whitespaceEnd: ""
+          blockStartPosition: { start: [0, 0], text: "{% foo'bar' %}" }
+          markupPosition: { start: [0, 12], text: "" }
+          position: { start: [0, 0], text: "{% foo'bar' %}" }
+  - name: should not split raw opening tag without separating whitespace
+    source: "{% raw'x' %}"
+    parse: [html, liquid]
+    ast:
+      type: Document
+      name: "#document"
+      position: { start: [0, 0], text: "{% raw'x' %}" }
+      children:
+        - type: LiquidTag
+          name: raw'x'
+          markup: ""
+          whitespaceStart: ""
+          whitespaceEnd: ""
+          blockStartPosition: { start: [0, 0], text: "{% raw'x' %}" }
+          markupPosition: { start: [0, 10], text: "" }
+          position: { start: [0, 0], text: "{% raw'x' %}" }

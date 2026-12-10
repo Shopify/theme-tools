@@ -58,6 +58,86 @@ export function makeDocumentNode(children: LiquidHtmlNode[], source: string): Do
   };
 }
 
+const NON_RAW_TAG_NAMES = new Set([
+  'assign',
+  'block',
+  'break',
+  'capture',
+  'case',
+  'content_for',
+  'continue',
+  'cycle',
+  'decrement',
+  'echo',
+  'else',
+  'elsif',
+  'endblock',
+  'endcapture',
+  'endcase',
+  'endcomment',
+  'enddoc',
+  'endfor',
+  'endform',
+  'endif',
+  'endifchanged',
+  'endjavascript',
+  'endpaginate',
+  'endpartial',
+  'endraw',
+  'endschema',
+  'endstyle',
+  'endstylesheet',
+  'endtablerow',
+  'endunless',
+  'for',
+  'form',
+  'if',
+  'ifchanged',
+  'include',
+  'increment',
+  'layout',
+  'liquid',
+  'paginate',
+  'partial',
+  'render',
+  'section',
+  'sections',
+  'tablerow',
+  'unless',
+  'when',
+]);
+
+/**
+ * Extract the Liquid tag name from a leading-whitespace-trimmed tag body.
+ * Matches Ruby Liquid's `TagName = /#|\w+/` when a known non-raw tag,
+ * branch keyword, or closing `end*` tag is immediately followed by ASCII
+ * non-word markup (e.g. `when'a'`, `render'x'`, `endunless}`).
+ */
+export function extractLiquidTagName(trimmed: string): string {
+  const firstWhitespace = trimmed.search(/\s/);
+  const word = firstWhitespace === -1 ? trimmed.trim() : trimmed.slice(0, firstWhitespace);
+  if (trimmed.includes('{%')) return word;
+
+  let idLen = 0;
+  while (idLen < word.length) {
+    const code = word.charCodeAt(idLen);
+    const isAsciiWord =
+      (code >= 65 && code <= 90) ||
+      (code >= 97 && code <= 122) ||
+      (code >= 48 && code <= 57) ||
+      code === 95;
+    if (!isAsciiWord) break;
+    idLen++;
+  }
+
+  if (idLen > 0 && idLen < word.length && word.charCodeAt(idLen) < 128) {
+    const prefix = word.slice(0, idLen);
+    if (NON_RAW_TAG_NAMES.has(prefix)) return prefix;
+  }
+
+  return word;
+}
+
 export function envelopeFromTokens(
   openToken: Token,
   closeToken: Token,
@@ -67,8 +147,7 @@ export function envelopeFromTokens(
   const trimmed = inner.trimStart();
   const leadingSpaces = inner.length - trimmed.length;
 
-  const firstWhitespace = trimmed.search(/\s/);
-  const tagName = firstWhitespace === -1 ? trimmed.trim() : trimmed.slice(0, firstWhitespace);
+  const tagName = extractLiquidTagName(trimmed);
 
   const tagNameStartInInner = leadingSpaces;
   const afterTagName = tagNameStartInInner + tagName.length;

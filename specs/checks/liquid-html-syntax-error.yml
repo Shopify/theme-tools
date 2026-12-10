@@ -388,6 +388,16 @@ cases:
         start: [0, 6]
         highlight: "<"
         fix: "{% if false %}hello{% endif %}"
+  - name: should report an offense for bare <> operator with no operands
+    files:
+      file.liquid: "{% if <> %}hello{% endif %}"
+    docset: default
+    offenses:
+      - file: file.liquid
+        message: "Syntax is not supported: Conditional cannot start with '<>'. Use a variable or value instead"
+        start: [0, 6]
+        highlight: "<>"
+        fix: "{% if false %}hello{% endif %}"
   - name: should report an offense for bare operators with no operands (4)
     files:
       file.liquid: "{% if != %}hello{% endif %}"

@@ -1,4 +1,5 @@
 import type { MarkupParser } from '../markup/parser';
+import { extractLiquidTagName } from '../document/factories';
 import {
   TagKind,
   type TagDefinitionTag,
@@ -85,18 +86,19 @@ function parseLines(body: string, bodyStart: number): LiquidLine[] {
         nameOffset = startIndex + leadingWs;
         markupOffset = startIndex + leadingWs + 1 + (trimmed.length - 1 - markup.length);
       } else {
-        const firstWs = firstLineTrimmed.search(/\s/);
-        if (firstWs === -1) {
-          tagName = firstLineTrimmed;
+        tagName = extractLiquidTagName(firstLineTrimmed);
+        if (
+          tagName.length === firstLineTrimmed.length &&
+          trimmed.length === firstLineTrimmed.length
+        ) {
           markup = '';
           nameOffset = startIndex + leadingWs;
-          markupOffset = startIndex + leadingWs + firstLineTrimmed.length;
+          markupOffset = startIndex + leadingWs + tagName.length;
         } else {
-          tagName = firstLineTrimmed.slice(0, firstWs);
-          const rest = trimmed.slice(firstWs);
+          const rest = trimmed.slice(tagName.length);
           markup = rest.trimStart();
           nameOffset = startIndex + leadingWs;
-          markupOffset = startIndex + leadingWs + firstWs + (rest.length - markup.length);
+          markupOffset = startIndex + leadingWs + tagName.length + (rest.length - markup.length);
         }
       }
 

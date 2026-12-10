@@ -12,7 +12,8 @@ use crate::tokenizer::{
     tokenize_slice, tokenize_with, RawBodyEnds, RawTags, Token, TokenType as TT, TokenizeOptions,
 };
 use crate::{
-    first_word, grow_stack, is_js_space, js_trim, js_trim_end, js_trim_start, ParseError, MAX_DEPTH,
+    grow_stack, is_js_space, js_trim, js_trim_end, js_trim_start, liquid_tag_name, ParseError,
+    MAX_DEPTH,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -569,7 +570,7 @@ impl<'a> Parser<'a> {
     pub(crate) fn envelope(&self, open: Token, close: Token) -> Envelope<'a> {
         let inner = &self.source[open.end..close.start];
         let leading = inner.len() - js_trim_start(inner).len();
-        let tag_name = first_word(inner);
+        let tag_name = liquid_tag_name(inner);
         let after = leading + tag_name.len();
         let b = inner.as_bytes();
         let mut markup_offset = after;
@@ -837,7 +838,7 @@ impl<'a> Parser<'a> {
         } else {
             ""
         };
-        Some(first_word(inner))
+        Some(liquid_tag_name(inner))
     }
 
     pub(crate) fn is_block_terminator(&mut self) -> bool {

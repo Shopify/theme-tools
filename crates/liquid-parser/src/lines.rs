@@ -12,7 +12,7 @@ use crate::parser::{
 };
 use crate::raw_body::{find_raw_line_body_end, is_literal, rule_for};
 use crate::tags::{self, TagKind};
-use crate::{js_find_space, js_trim_end, js_trim_start};
+use crate::{js_trim_end, js_trim_start, liquid_tag_name};
 
 /// `LiquidLine`; strings are slices of the source.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,17 +75,17 @@ pub(crate) fn parse_lines(body: &str, body_start: usize) -> Vec<LiquidLine<'_>> 
             let markup = after.strip_prefix([' ', '\t']).unwrap_or(after);
             ("#", markup, name_offset + 1 + (after.len() - markup.len()))
         } else {
-            match js_find_space(first_line) {
-                None => (first_line, "", name_offset + first_line.len()),
-                Some(ws) => {
-                    let rest = &trimmed[ws..];
-                    let markup = js_trim_start(rest);
-                    (
-                        &first_line[..ws],
-                        markup,
-                        name_offset + ws + (rest.len() - markup.len()),
-                    )
-                }
+            let tag_name = liquid_tag_name(first_line);
+            if tag_name.len() == first_line.len() && trimmed.len() == first_line.len() {
+                (tag_name, "", name_offset + tag_name.len())
+            } else {
+                let rest = &trimmed[tag_name.len()..];
+                let markup = js_trim_start(rest);
+                (
+                    tag_name,
+                    markup,
+                    name_offset + tag_name.len() + (rest.len() - markup.len()),
+                )
             }
         };
         lines.push(LiquidLine {

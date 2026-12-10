@@ -335,6 +335,39 @@ pub fn has_ruby_accepted_assign_lhs_extra_identifier(m: &Scan) -> bool {
     !has_skipped_characters(m) && parses_complete_value_expression(&t[3..], m.markup)
 }
 
+/// `hasRubyAcceptedAssignLeadingEquals(markup)`
+pub fn has_ruby_accepted_assign_leading_equals(m: &Scan) -> bool {
+    if has_skipped_characters(m) {
+        return false;
+    }
+    let t = &m.tokens;
+    if t.len() < 3
+        || t[0].kind != T::Equality
+        || t[0].value != "="
+        || t[1].kind != T::Id
+        || t[2].kind != T::Equality
+        || t[2].value != "="
+    {
+        return false;
+    }
+    if t.len() == 3 {
+        return true;
+    }
+    let mut parser = markup_parser_for_tokens(&t[3..], m.markup);
+    let Ok(variable) = parser.liquid_variable() else {
+        return false;
+    };
+    let invalid_bool = matches!(
+        variable.expression.as_ref(),
+        Node::BooleanExpression(b)
+            if matches!(
+                b.condition.as_ref(),
+                Node::Comparison(_) | Node::LogicalExpression(_)
+            )
+    );
+    parser.is_at_end() && !invalid_bool && !variable_has_bare_array_access(&variable)
+}
+
 /// `hasRubyAcceptedIncludeMarkup(markup)`
 pub fn has_ruby_accepted_include_markup(m: &Scan) -> bool {
     if has_skipped_characters(m) {

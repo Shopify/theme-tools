@@ -1393,3 +1393,35 @@ cases:
         message: "Syntax error in 'render' tag"
         start: [1, 2]
         highlight: "render 'snippet' ?"
+  - name: produces no diagnostics for <> operator in conditionals
+    files:
+      snippets/test.liquid: "{% if a <> b %}{% elsif c <> d %}{% endif %}{% unless e <> f %}{% endunless %}"
+  - name: accepts Ruby-parsed leading equals in assign and non-spaced known tags
+    files:
+      snippets/compact.liquid: |-
+        {% assign = count = count | plus: 1 %}
+        {% assign = empty_rhs = %}
+        {% render'card' %}
+        {% render'card', heading: 'hi' %}
+        {% case mode %}{% when'alpha' %}ok{% endcase %}
+        {% unless hidden %}shown{% else %}hidden{% endunless} %}
+    offenses: []
+  - name: rejects invalid leading equals in assign
+    files:
+      snippets/invalid-leading-eq.liquid: |-
+        {% assign = 1 %}
+        {% assign = x = a == b %}
+        {% assign = x = [0] %}
+    offenses:
+      - file: snippets/invalid-leading-eq.liquid
+        message: "Syntax error in 'assign' tag"
+        start: [0, 0]
+        highlight: "{% assign = 1 %}"
+      - file: snippets/invalid-leading-eq.liquid
+        message: "Syntax error in 'assign' tag"
+        start: [1, 0]
+        highlight: "{% assign = x = a == b %}"
+      - file: snippets/invalid-leading-eq.liquid
+        message: "Syntax error in 'assign' tag"
+        start: [2, 0]
+        highlight: "{% assign = x = [0] %}"

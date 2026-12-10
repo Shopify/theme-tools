@@ -174,6 +174,10 @@ describe('Unit: markup-tokenizer', () => {
       expect(tokens('!=')).toMatchObject([{ type: MarkupTokenType.Equality, value: '!=' }]);
     });
 
+    it('tokenizes alternate not equal (<>)', () => {
+      expect(tokens('<>')).toMatchObject([{ type: MarkupTokenType.Equality, value: '<>' }]);
+    });
+
     it('tokenizes standalone dash followed by identifier', () => {
       expect(tokens('- x')).toMatchObject([
         { type: MarkupTokenType.Dash, value: '-' },

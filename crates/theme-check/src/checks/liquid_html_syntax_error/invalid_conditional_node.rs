@@ -31,7 +31,7 @@ fn classify_token(value: &str) -> TokenType {
     };
     match value {
         "and" | "or" => TokenType::Logical,
-        "==" | "!=" | ">=" | "<=" | ">" | "<" | "contains" => TokenType::Comparison,
+        "==" | "!=" | "<>" | ">=" | "<=" | ">" | "<" | "contains" => TokenType::Comparison,
         "@" | "#" | "$" | "&" => TokenType::Invalid,
         "true" | "false" | "nil" | "empty" | "blank" => TokenType::Literal,
         _ if b.len() >= 2
