@@ -1,5 +1,11 @@
 import { Severity, SourceCodeType, type LiquidCheckDefinition } from '../../types';
-import type { LiquidRawTag, LiquidTag, LiquidVariableOutput } from '@shopify/liquid-html-parser';
+import type {
+  LiquidHTMLASTParsingError,
+  LiquidRawTag,
+  LiquidTag,
+} from '@shopify/liquid-html-parser';
+import { getLiquidOnlyAST } from '../../to-source-code';
+import { visit } from '../../visitor';
 import { checkAssignTag } from './assign';
 import { checkBaseTag } from './base';
 import { checkBranchTag, checkMisplacedBranchTag } from './branch';
@@ -31,6 +37,7 @@ import { checkStyleTag } from './style';
 import { checkStylesheetTag } from './stylesheet';
 import { checkTablerowTag } from './tablerow';
 import { checkUnlessTag } from './unless';
+import { hasClosingTagAfter, liquidLineTagLocation, resolveErrorLocation } from './utils';
 import { checkVariableOutput } from './variable';
 
 export type Context = Parameters<LiquidCheckDefinition['create']>[0];
@@ -100,47 +107,97 @@ export const LiquidSyntaxError: LiquidCheckDefinition = {
     targets: [],
   },
   create(context) {
-    if (context.file.ast instanceof Error) {
-      const error = context.file.ast as Error;
-      return {
-        async onCodePathStart(file) {
-          checkCommentTag(error, context, file.source);
-          checkBlockParserError(error, context, file.source);
-          checkDocParserError(error, context, file.source);
-          checkPartialParserError(error, context, file.source);
-          checkRawParserError(error, context, file.source);
-          checkJavascriptParserError(error, context, file.source);
-        },
-      };
-    }
-
     return {
-      async LiquidRawTag(node) {
-        const rawTagCheck = rawTagCheckers[node.name];
+      async onCodePathStart(file) {
+        const liquidAst = getLiquidOnlyAST(file);
 
-        if (rawTagCheck) {
-          rawTagCheck(node, context);
-        }
-      },
-
-      async LiquidTag(node) {
-        const tagCheck = tagCheckers[node.name] ?? misplacedTagCheckers[node.name];
-
-        if (tagCheck) {
-          tagCheck(node, context);
+        if (liquidAst instanceof Error) {
+          const handled =
+            checkCommentTag(liquidAst, context, file.source) ||
+            checkBlockParserError(liquidAst, context, file.source) ||
+            checkDocParserError(liquidAst, context, file.source) ||
+            checkPartialParserError(liquidAst, context, file.source) ||
+            checkRawParserError(liquidAst, context, file.source) ||
+            checkJavascriptParserError(liquidAst, context, file.source);
+          if (!handled) {
+            reportGeneralParserError(liquidAst, context, file.source);
+          }
           return;
         }
 
-        await checkBaseTag(node, context);
-      },
-
-      async LiquidBranch(node) {
-        checkBranchTag(node, context);
-      },
-
-      async LiquidVariableOutput(node: LiquidVariableOutput) {
-        checkVariableOutput(node, context);
+        const baseTags: LiquidTag[] = [];
+        visit<SourceCodeType.LiquidHtml, void>(liquidAst, {
+          LiquidRawTag(node) {
+            rawTagCheckers[node.name]?.(node, context);
+          },
+          LiquidTag(node) {
+            const tagCheck = tagCheckers[node.name] ?? misplacedTagCheckers[node.name];
+            if (tagCheck) {
+              tagCheck(node, context);
+            } else {
+              baseTags.push(node);
+            }
+          },
+          LiquidBranch(node) {
+            checkBranchTag(node, context);
+          },
+          LiquidVariableOutput(node) {
+            checkVariableOutput(node, context);
+          },
+        });
+        for (const tag of baseTags) {
+          await checkBaseTag(tag, context);
+        }
       },
     };
   },
 };
+
+const UNCLOSED_RAW_TAG_RE = /^Attempting to end parsing before LiquidRawTag '([^']+)' was closed$/;
+const UNCLOSED_LIQUID_LINE_RE = /^Unclosed (?:block|raw) tag '([^']+)' in \{% liquid %\} block$/;
+const CLOSING_MARKUP_RAW_TAGS = new Set(['schema', 'stylesheet', 'style']);
+
+function resolveUnclosedOrErrorLocation(error: Error, source: string): [number, number] {
+  const parsingError = error as Partial<LiquidHTMLASTParsingError>;
+  if (parsingError.unclosed?.blockStartPosition) {
+    return [
+      parsingError.unclosed.blockStartPosition.start,
+      parsingError.unclosed.blockStartPosition.end,
+    ];
+  }
+  return resolveErrorLocation(error, source);
+}
+
+function reportGeneralParserError(error: Error, context: Context, source: string): void {
+  const msg = error.message;
+
+  const liquidLineMatch = UNCLOSED_LIQUID_LINE_RE.exec(msg);
+  if (liquidLineMatch) {
+    const tag = liquidLineMatch[1];
+    const [startIndex, endIndex] =
+      liquidLineTagLocation(source, tag) ?? resolveErrorLocation(error, source);
+    context.report({
+      message: msg,
+      startIndex,
+      endIndex,
+    });
+    return;
+  }
+
+  const [startIndex, rawEnd] = resolveUnclosedOrErrorLocation(error, source);
+  const unclosedRawMatch = UNCLOSED_RAW_TAG_RE.exec(msg);
+  if (
+    unclosedRawMatch &&
+    CLOSING_MARKUP_RAW_TAGS.has(unclosedRawMatch[1]) &&
+    hasClosingTagAfter(source, `end${unclosedRawMatch[1]}`, startIndex)
+  ) {
+    return;
+  }
+
+  const endIndex = startIndex === rawEnd && rawEnd < source.length ? rawEnd + 1 : rawEnd;
+  context.report({
+    message: msg,
+    startIndex,
+    endIndex,
+  });
+}

@@ -39,7 +39,7 @@ describe('raw-body token boundaries', () => {
   it.each([toLiquidHtmlAST, toLiquidAST])(
     'repairs a newly registered raw tag after bounded recovery in an enclosing body',
     (parse) => {
-      const enclosures = [['{% javascript %}', '{% endjavascript %}']];
+      const enclosures = [['{% style %}', '{% endstyle %}']];
       if (parse === toLiquidHtmlAST) enclosures.push(['<script>', '</script>']);
       for (const [before, after] of enclosures) {
         const environment = new Environment({ ...builtinTags });
@@ -198,14 +198,20 @@ describe('raw-body token boundaries', () => {
   );
 
   it('keeps different raw tags bounded after an unresolved inner opener', () => {
-    const source = '{%javascript %}{%javascript%}{%raw%}{{%endraw%}<{%endjavascript%}';
-    const ast = toLiquidAST(source);
+    const environment = new Environment({ ...builtinTags });
+    environment.registerTag('sealed', { ...rawRaw, parseLiquidInBody: true });
+    const source = '{%sealed %}{%sealed%}{%raw%}{{%endraw%}<{%endsealed%}';
+    const ast = toLiquidAST(source, {
+      environment,
+      allowUnclosedDocumentNode: true,
+      mode: 'tolerant',
+    });
     expect(ast.children[0]).toMatchObject({
       body: {
         nodes: [
           {
             type: 'LiquidRawTag',
-            name: 'javascript',
+            name: 'sealed',
             body: {
               nodes: [
                 { type: 'LiquidRawTag', name: 'raw', body: { value: '{' } },
@@ -355,7 +361,7 @@ describe('raw-body token boundaries', () => {
       ['script', '<script>', '</script>{{ 2 }}'],
       ['style', '<style>', '</style>{{ 2 }}'],
       ['SVG', '<svg>', '</svg>{{ 2 }}'],
-      ['Liquid body', '{% javascript %}', '{% endjavascript %}{{ 2 }}'],
+      ['Liquid body', '{% style %}', '{% endstyle %}{{ 2 }}'],
     ])('preserves parsed definitions in a %s', (_name, before, after) => {
       function registered(redefineEarlier: boolean, parseLiquidInBody: boolean) {
         const env = environment();
@@ -433,14 +439,14 @@ describe('raw-body token boundaries', () => {
 
   it('restores enclosing and document boundaries after nested and empty raw bodies', () => {
     const source =
-      '{% javascript %}{% raw %}{{ unfinished {% endraw %}{{ inner }}' +
-      '{% raw %}{% endraw %}{% endjavascript %}{{ sibling }}';
+      '{% style %}{% raw %}{{ unfinished {% endraw %}{{ inner }}' +
+      '{% raw %}{% endraw %}{% endstyle %}{{ sibling }}';
     const ast = toLiquidHtmlAST(source);
 
     expect(ast.children).toHaveLength(2);
     expect(ast.children[0]).toMatchObject({
       type: 'LiquidRawTag',
-      name: 'javascript',
+      name: 'style',
       body: {
         nodes: [
           { type: 'LiquidRawTag', name: 'raw', body: { value: '{{ unfinished ' } },
@@ -666,11 +672,12 @@ describe('raw-body token boundaries', () => {
   });
 
   it('bounds work when repeated inner raw tags close beyond their enclosing body', () => {
-    const source =
-      '{% javascript %}' + '{% raw %}'.repeat(8_000) + '{% endjavascript %}{% endraw %}';
+    const environment = new Environment({ ...builtinTags });
+    environment.registerTag('sealed', { ...rawRaw, parseLiquidInBody: true });
+    const source = '{% sealed %}' + '{% raw %}'.repeat(8_000) + '{% endsealed %}{% endraw %}';
     const started = performance.now();
 
-    tokenize(source, { rawTags: Environment.default(), parseHtml: true });
+    tokenize(source, { rawTags: environment, parseHtml: true });
 
     expect(performance.now() - started).toBeLessThan(1_000);
   });
@@ -678,20 +685,32 @@ describe('raw-body token boundaries', () => {
   // The tokenizer-only checks above don't run the parser, which is where an
   // unclosed raw opener searches for its close.
   describe.each([
-    ['repeated unclosed raw tags', '{% raw %}'.repeat(8_000)],
-    ['repeated unclosed comment tags', '{% comment %}'.repeat(8_000)],
+    ['repeated unclosed raw tags', '{% raw %}'.repeat(8_000), undefined],
+    ['repeated unclosed comment tags', '{% comment %}'.repeat(8_000), undefined],
     [
       'repeated inner raw tags closing beyond their enclosing body',
-      '{% javascript %}' + '{% raw %}'.repeat(8_000) + '{% endjavascript %}{% endraw %}',
+      '{% sealed %}' + '{% raw %}'.repeat(8_000) + '{% endsealed %}{% endraw %}',
+      () => {
+        const env = new Environment({ ...builtinTags });
+        env.registerTag('sealed', { ...rawRaw, parseLiquidInBody: true });
+        return env;
+      },
     ],
-  ])('bounds parser work for %s', (_name, source) => {
+  ])('bounds parser work for %s', (_name, source, makeEnv) => {
     it.each([
       ['toLiquidHtmlAST', toLiquidHtmlAST],
       ['toLiquidAST', toLiquidAST],
     ] as const)('in %s', (_entry, parse) => {
       const started = performance.now();
+      const options = makeEnv
+        ? {
+            environment: makeEnv(),
+            allowUnclosedDocumentNode: parse === toLiquidAST,
+            mode: 'tolerant' as const,
+          }
+        : undefined;
 
-      expect(() => parse(source)).toThrow();
+      expect(() => parse(source, options)).toThrow();
       expect(performance.now() - started).toBeLessThan(1_000);
     });
   });
@@ -781,12 +800,11 @@ describe('raw-body token boundaries', () => {
   );
 
   it("preserves an enclosing raw body's context when repairing a nested literal body", () => {
-    const source =
-      '{% javascript %}{% raw %}{{ {% endraw %}<script> }}{% endjavascript %}<div>ok</div>';
+    const source = '{% style %}{% raw %}{{ {% endraw %}<script> }}{% endstyle %}<div>ok</div>';
     const ast = toLiquidHtmlAST(source);
 
     expect(ast.children).toMatchObject([
-      { type: 'LiquidRawTag', name: 'javascript' },
+      { type: 'LiquidRawTag', name: 'style' },
       {
         type: 'HtmlElement',
         name: [{ type: 'TextNode', value: 'div' }],

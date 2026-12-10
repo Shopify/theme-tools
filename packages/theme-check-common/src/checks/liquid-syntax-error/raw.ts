@@ -31,8 +31,8 @@ export function checkRawTag(node: LiquidRawTag, context: Context): void {
   }
 }
 
-export function checkRawParserError(error: Error, context: Context, source: string): void {
-  if (!RAW_PARSER_ERROR_MESSAGES.has(error.message)) return;
+export function checkRawParserError(error: Error, context: Context, source: string): boolean {
+  if (!RAW_PARSER_ERROR_MESSAGES.has(error.message)) return false;
 
   const [startIndex, endIndex] = resolveErrorLocation(error, source);
 
@@ -40,14 +40,14 @@ export function checkRawParserError(error: Error, context: Context, source: stri
     error.message === UNCLOSED_RAW_PARSER_ERROR &&
     hasRubyAcceptedRawTagCloserWithMarkup(source, 'raw', startIndex)
   ) {
-    return;
+    return true;
   }
 
   if (
     error.message === UNMATCHED_RAW_CLOSE_PARSER_ERROR &&
     hasRubyAcceptedInertCommentBodyCloser(source, 'raw', startIndex)
   ) {
-    return;
+    return true;
   }
 
   context.report({
@@ -55,4 +55,5 @@ export function checkRawParserError(error: Error, context: Context, source: stri
     startIndex,
     endIndex,
   });
+  return true;
 }

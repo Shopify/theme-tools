@@ -114,8 +114,8 @@ describe('javascriptRaw', () => {
     expect(javascriptRaw.kind).toBe(TagKind.Raw);
   });
 
-  it('parses liquid in body', () => {
-    expect(javascriptRaw.parseLiquidInBody).toBe(true);
+  it('does not parse liquid in body', () => {
+    expect(javascriptRaw.parseLiquidInBody).toBe(false);
   });
 
   it('parses empty markup', () => {
@@ -174,8 +174,8 @@ describe('stylesheetRaw', () => {
     expect(stylesheetRaw.kind).toBe(TagKind.Raw);
   });
 
-  it('parses liquid in body', () => {
-    expect(stylesheetRaw.parseLiquidInBody).toBe(true);
+  it('does not parse liquid in body', () => {
+    expect(stylesheetRaw.parseLiquidInBody).toBe(false);
   });
 
   it('parses empty markup', () => {

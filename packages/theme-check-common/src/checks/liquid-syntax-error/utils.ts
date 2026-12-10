@@ -308,6 +308,18 @@ export function hasRubyAcceptedLoopTrailingComma(markup: string): boolean {
   return parser.isAtEnd();
 }
 
+export function hasClosingTagAfter(
+  source: string,
+  endTagName: string,
+  startIndex: number,
+): boolean {
+  for (const tag of liquidTagBodies(source, startIndex)) {
+    const markup = liquidTagMarkup(tag.body);
+    if (markup?.tagName === endTagName) return true;
+  }
+  return false;
+}
+
 /**
  * Returns +true+ for a Ruby-accepted trailing comma in +paginate+ markup.
  *

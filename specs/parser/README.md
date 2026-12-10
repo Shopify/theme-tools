@@ -38,10 +38,11 @@ cases:
 
 `parse` lists the parses the case is for. Both use their default options:
 
-| `parse`  | What it parses            | TypeScript        | Rust                 |
-| -------- | ------------------------- | ----------------- | -------------------- |
-| `html`   | Liquid and HTML           | `toLiquidHtmlAST` | `to_liquid_html_ast` |
-| `liquid` | Liquid, with HTML as text | `toLiquidAST`     | `to_liquid_ast`      |
+| `parse`         | What it parses                                     | TypeScript                                                                     | Rust                  |
+| --------------- | -------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------- |
+| `html`          | Liquid and HTML                                    | `toLiquidHtmlAST`                                                              | `parse`               |
+| `liquid`        | Liquid, with HTML as text (allows unclosed blocks) | `toLiquidAST`                                                                  | `parse_liquid`        |
+| `liquid-strict` | Liquid, with HTML as text (blocks must close)      | `toLiquidAST(source, { allowUnclosedDocumentNode: false, mode: 'tolerant' })`  | `parse_liquid_strict` |
 
 When the two give different results for a template, they're two cases.
 

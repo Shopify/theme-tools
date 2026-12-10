@@ -188,6 +188,12 @@ pub fn has_ruby_accepted_cycle_trailing_comma(m: &Scan) -> bool {
         .is_some_and(|tokens| parses_complete_value_expression(tokens, m.markup))
 }
 
+pub fn has_closing_tag_after(source: &str, end_tag_name: &str, start_index: usize) -> bool {
+    liquid_tag_bodies(source, start_index)
+        .iter()
+        .any(|tag| liquid_tag_markup(tag.body).is_some_and(|m| m.tag_name == end_tag_name))
+}
+
 /// `hasRubyAcceptedLoopTrailingComma(markup)`
 pub fn has_ruby_accepted_loop_trailing_comma(m: &Scan) -> bool {
     let Some(tokens) = tokens_before_single_terminal_comma(m) else {

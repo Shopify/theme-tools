@@ -14,9 +14,9 @@ pub const UNMATCHED_RAW_CLOSE_PARSER_ERROR: &str =
 const UNCLOSED_COMMENT_PARSER_ERROR: &str =
     "Attempting to end parsing before LiquidRawTag 'comment' was closed";
 
-pub fn check_comment_tag(error: &ParseError, cx: &mut Context, source: &str) {
+pub fn check_comment_tag(error: &ParseError, cx: &mut Context, source: &str) -> bool {
     if !is_comment_parser_error(error, source) {
-        return;
+        return false;
     }
 
     let (start, end) = resolve_error_location(error, source);
@@ -24,16 +24,18 @@ pub fn check_comment_tag(error: &ParseError, cx: &mut Context, source: &str) {
     if error.message == UNCLOSED_COMMENT_PARSER_ERROR
         && has_nested_comment_tag(comment_tag_body(source, start))
     {
-        return cx.report(COMMENT_RAW_BODY_ERROR, Span::new(start, end));
+        cx.report(COMMENT_RAW_BODY_ERROR, Span::new(start, end));
+        return true;
     }
 
     if error.message == UNMATCHED_COMMENT_CLOSE_PARSER_ERROR
         && has_ruby_accepted_inert_comment_body_closer(source, "comment", start)
     {
-        return;
+        return true;
     }
 
     cx.report(&error.message, Span::new(start, end));
+    true
 }
 
 /// The body of a raw tag is everything after its opening `{% ... %}`. For an unclosed comment

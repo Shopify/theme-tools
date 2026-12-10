@@ -165,3 +165,46 @@ cases:
             color: {{ settings.color }};
           }
         {% endstyle %}
+  - name: should not report errors for literal Liquid-like strings in javascript tags
+    files:
+      templates/test.liquid: |
+        {% javascript %}
+          const a = '{% endif %}';
+          const b = '{{';
+        {% endjavascript %}
+  - name: should not report errors for literal Liquid-like comments in stylesheet tags
+    files:
+      templates/test.liquid: |
+        {% stylesheet %}
+          /* {% endif %} {{ */
+          .button { color: red; }
+        {% endstylesheet %}
+  - name: should still report earlier liquid variable before an unfinished delimiter in javascript tags
+    files:
+      templates/test.liquid: |
+        {% javascript %}
+          const apiUrl = '{{ shop.url }}';
+          const braces = '{{';
+        {% endjavascript %}
+    offenses:
+      - file: templates/test.liquid
+        message: Liquid variable found in JavaScript block. {% javascript %} tags should only contain static JavaScript code.
+        start: [1, 18]
+        highlight: "{{ shop.url }}"
+  - name: should still report earlier liquid tag before an unfinished delimiter in stylesheet tags
+    files:
+      templates/test.liquid: |
+        {% stylesheet %}
+          {% if settings.enable_hover %}
+            .button { color: blue; }
+          {% endif %}
+          /* {% */
+        {% endstylesheet %}
+    offenses:
+      - file: templates/test.liquid
+        message: Liquid tag found in CSS block. {% stylesheet %} tags should only contain static CSS code.
+        start: [1, 2]
+        highlight: |-
+          {% if settings.enable_hover %}
+              .button { color: blue; }
+            {% endif %}

@@ -93,9 +93,9 @@ pub fn block_tag_syntax_error(node: &LiquidTag, source: &str) -> Option<Problem>
     None
 }
 
-pub fn check_block_parser_error(error: &ParseError, cx: &mut Context, source: &str) {
+pub fn check_block_parser_error(error: &ParseError, cx: &mut Context, source: &str) -> bool {
     if !BLOCK_PARSER_ERROR_MESSAGES.contains(&error.message.as_str()) {
-        return;
+        return false;
     }
 
     let (start, end) = if error
@@ -114,6 +114,7 @@ pub fn check_block_parser_error(error: &ParseError, cx: &mut Context, source: &s
         &error.message
     };
     cx.report(message, Span::new(start, end));
+    true
 }
 
 fn syntax_problem(span: Span, message: impl Into<Cow<'static, str>>) -> Option<Problem> {

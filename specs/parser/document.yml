@@ -630,3 +630,221 @@ cases:
         type: LiquidTag
         name: if
         blockStartPosition: { start: [1, 3], text: "{% if a %}" }
+  - name: should parse unbalanced HTML with valid Liquid in liquid-strict mode
+    source: <div>{% if a %}</div>{% endif %}
+    parse: [liquid, liquid-strict]
+    ast:
+      type: Document
+      name: "#document"
+      position: { start: [0, 0], text: "<div>{% if a %}</div>{% endif %}" }
+      children:
+        - type: TextNode
+          value: <div>
+          position: { start: [0, 0], text: <div> }
+        - type: LiquidTag
+          name: if
+          whitespaceStart: ""
+          whitespaceEnd: ""
+          delimiterWhitespaceStart: ""
+          delimiterWhitespaceEnd: ""
+          blockStartPosition: { start: [0, 5], text: "{% if a %}" }
+          blockEndPosition: { start: [0, 21], text: "{% endif %}" }
+          markupPosition: { start: [0, 11], text: "a " }
+          position: { start: [0, 5], text: "{% if a %}</div>{% endif %}" }
+          markup:
+            type: VariableLookup
+            name: a
+            position: { start: [0, 11], text: a }
+            lookups: []
+            lookupModes: []
+          children:
+            - type: LiquidBranch
+              name: null
+              markup: ""
+              whitespaceStart: ""
+              whitespaceEnd: ""
+              markupPosition: { start: [0, 15], text: "" }
+              blockStartPosition: { start: [0, 15], text: "" }
+              blockEndPosition: { start: [0, 21], text: "" }
+              position: { start: [0, 15], text: </div> }
+              children:
+                - type: TextNode
+                  value: </div>
+                  position: { start: [0, 15], text: </div> }
+  - name: should expose broken Liquid tag after unclosed HTML in liquid-strict mode
+    source: <div>{% assign = 1 %}
+    parse: [liquid, liquid-strict]
+    ast:
+      type: Document
+      name: "#document"
+      position: { start: [0, 0], text: "<div>{% assign = 1 %}" }
+      children:
+        - type: TextNode
+          value: <div>
+          position: { start: [0, 0], text: <div> }
+        - type: LiquidTag
+          name: assign
+          markup: = 1
+          whitespaceStart: ""
+          whitespaceEnd: ""
+          blockStartPosition: { start: [0, 5], text: "{% assign = 1 %}" }
+          markupPosition: { start: [0, 15], text: "= 1 " }
+          position: { start: [0, 5], text: "{% assign = 1 %}" }
+          reason: Expected Id but found Equality (=)
+  - name: should reject unclosed Liquid block in liquid-strict mode
+    source: <div>{% if a %}</div>
+    parse: [liquid-strict]
+    error:
+      message: Attempting to end parsing before LiquidTag 'if' was closed
+      start: [0, 5]
+      text: "{% if a %}"
+      unclosed:
+        type: LiquidTag
+        name: if
+        blockStartPosition: { start: [0, 5], text: "{% if a %}" }
+  - name: should reject unclosed Liquid raw tag in liquid-strict mode
+    source: "{% raw %}hello"
+    parse: [html, liquid-strict]
+    error:
+      message: Attempting to end parsing before LiquidRawTag 'raw' was closed
+      start: [0, 0]
+      text: "{% raw %}"
+      unclosed:
+        type: LiquidRawTag
+        name: raw
+        blockStartPosition: { start: [0, 0], text: "{% raw %}" }
+  - name: should reject unclosed Liquid variable output delimiter in liquid-strict mode
+    source: "{{ x"
+    parse: [html, liquid-strict]
+    error:
+      message: Expected LiquidVariableOutputClose but got EndOfInput
+      start: [0, 3]
+      text: ""
+  - name: should reject unclosed Liquid tag delimiter in liquid-strict mode
+    source: "{% if a"
+    parse: [html, liquid-strict]
+    error:
+      message: Expected LiquidTagClose but got EndOfInput
+      start: [0, 6]
+      text: ""
+  - name: should reject mismatched Liquid end tag in liquid-strict mode
+    source: "{% if a %}{% endfor %}"
+    parse: [html, liquid-strict]
+    error:
+      message: Attempting to close LiquidTag 'for' before LiquidTag 'if' was closed
+      start: [0, 0]
+      text: "{% if a %}"
+      unclosed:
+        type: LiquidTag
+        name: if
+        blockStartPosition: { start: [0, 0], text: "{% if a %}" }
+  - name: should reject unexpected else branch in liquid-strict mode
+    source: "{% capture x %}{% else %}{% endcapture %}"
+    parse: [html, liquid-strict]
+    error:
+      message: Attempting to open LiquidBranch 'else' before LiquidTag 'capture' was closed
+      start: [0, 0]
+      text: "{% capture x %}"
+      unclosed:
+        type: LiquidTag
+        name: capture
+        blockStartPosition: { start: [0, 0], text: "{% capture x %}" }
+  - name: treats javascript body as literal raw text
+    source: "{% javascript %}const a = '{% endif %}'; const b = '{{';{% endjavascript %}"
+    parse: [html, liquid, liquid-strict]
+    ast:
+      type: Document
+      name: "#document"
+      position: { start: [0, 0], text: "{% javascript %}const a = '{% endif %}'; const b = '{{';{% endjavascript %}" }
+      children:
+        - type: LiquidRawTag
+          name: javascript
+          markup: ""
+          markupPosition: { start: [0, 14], text: "" }
+          whitespaceStart: ""
+          whitespaceEnd: ""
+          delimiterWhitespaceStart: ""
+          delimiterWhitespaceEnd: ""
+          blockStartPosition: { start: [0, 0], text: "{% javascript %}" }
+          blockEndPosition: { start: [0, 56], text: "{% endjavascript %}" }
+          position: { start: [0, 0], text: "{% javascript %}const a = '{% endif %}'; const b = '{{';{% endjavascript %}" }
+          body:
+            type: RawMarkup
+            kind: javascript
+            value: const a = '{% endif %}'; const b = '{{';
+            position: { start: [0, 16], text: "const a = '{% endif %}'; const b = '{{';" }
+            nodes:
+              - type: TextNode
+                value: const a = '{% endif %}'; const b = '{{';
+                position: { start: [0, 16], text: "const a = '{% endif %}'; const b = '{{';" }
+  - name: treats stylesheet body as literal raw text
+    source: "{% stylesheet %}/* {% endif %} {{ */{% endstylesheet %}"
+    parse: [html, liquid, liquid-strict]
+    ast:
+      type: Document
+      name: "#document"
+      position: { start: [0, 0], text: "{% stylesheet %}/* {% endif %} {{ */{% endstylesheet %}" }
+      children:
+        - type: LiquidRawTag
+          name: stylesheet
+          markup: ""
+          markupPosition: { start: [0, 14], text: "" }
+          whitespaceStart: ""
+          whitespaceEnd: ""
+          delimiterWhitespaceStart: ""
+          delimiterWhitespaceEnd: ""
+          blockStartPosition: { start: [0, 0], text: "{% stylesheet %}" }
+          blockEndPosition: { start: [0, 36], text: "{% endstylesheet %}" }
+          position: { start: [0, 0], text: "{% stylesheet %}/* {% endif %} {{ */{% endstylesheet %}" }
+          body:
+            type: RawMarkup
+            kind: text
+            value: /* {% endif %} {{ */
+            position: { start: [0, 16], text: "/* {% endif %} {{ */" }
+            nodes:
+              - type: TextNode
+                value: /* {% endif %} {{ */
+                position: { start: [0, 16], text: "/* {% endif %} {{ */" }
+  - name: rejects standalone endif after literal javascript raw tag
+    source: "{% javascript %}const b = '{{';{% endjavascript %}{% endif %}"
+    parse: [html, liquid-strict]
+    error:
+      message: Attempting to close LiquidTag 'if' before it was opened without a matching 'if'
+      start: [0, 50]
+      text: "{% endif %"
+  - name: rejects standalone endif after comment containing javascript opener
+    source: "{% comment %}{% javascript %}{% endcomment %}{% endif %}{% endjavascript %}"
+    parse: [html, liquid-strict]
+    error:
+      message: Attempting to close LiquidTag 'if' before it was opened without a matching 'if'
+      start: [0, 45]
+      text: "{% endif %}"
+  - name: still rejects standalone endif inside style tag
+    source: "{% style %}{% endif %}{% endstyle %}"
+    parse: [html, liquid-strict]
+    error:
+      message: Attempting to close LiquidTag 'if' before it was opened without a matching 'if'
+      start: [0, 11]
+      text: "{% endif %}"
+  - name: rejects unclosed javascript raw tag
+    source: "{% javascript %}const a = 1;"
+    parse: [html, liquid-strict]
+    error:
+      message: Attempting to end parsing before LiquidRawTag 'javascript' was closed
+      start: [0, 0]
+      text: "{% javascript %}"
+      unclosed:
+        type: LiquidRawTag
+        name: javascript
+        blockStartPosition: { start: [0, 0], text: "{% javascript %}" }
+  - name: rejects unclosed stylesheet raw tag
+    source: "{% stylesheet %}.a {}"
+    parse: [html, liquid-strict]
+    error:
+      message: Attempting to end parsing before LiquidRawTag 'stylesheet' was closed
+      start: [0, 0]
+      text: "{% stylesheet %}"
+      unclosed:
+        type: LiquidRawTag
+        name: stylesheet
+        blockStartPosition: { start: [0, 0], text: "{% stylesheet %}" }

@@ -263,7 +263,7 @@ cases:
                         position: { start: [0, 22], text: title }
                     lookupModes: [bareword]
                   filters: []
-  - name: should populate rawSource for LiquidVariable inside raw tag bodies (Bug 28) (2)
+  - name: should keep Liquid variable-like syntax literal inside javascript raw tag bodies
     source: "{% javascript %}{{ settings.color }}{% endjavascript %}"
     parse: [html, liquid]
     ast:
@@ -288,25 +288,9 @@ cases:
             value: "{{ settings.color }}"
             position: { start: [0, 16], text: "{{ settings.color }}" }
             nodes:
-              - type: LiquidVariableOutput
-                whitespaceStart: ""
-                whitespaceEnd: ""
-                markupPosition: { start: [0, 18], text: " settings.color " }
+              - type: TextNode
+                value: "{{ settings.color }}"
                 position: { start: [0, 16], text: "{{ settings.color }}" }
-                markup:
-                  type: LiquidVariable
-                  rawSource: settings.color
-                  position: { start: [0, 19], text: "settings.color " }
-                  expression:
-                    type: VariableLookup
-                    name: settings
-                    position: { start: [0, 19], text: settings.color }
-                    lookups:
-                      - type: String
-                        value: color
-                        position: { start: [0, 28], text: color }
-                    lookupModes: [bareword]
-                  filters: []
   - name: should populate rawSource for LiquidVariable inside raw tag bodies (Bug 28) (3)
     source: "{% style %}{% echo product.title %}{% endstyle %}"
     parse: [html, liquid]

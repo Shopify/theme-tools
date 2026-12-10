@@ -201,6 +201,11 @@ pub fn parse_liquid(source: &str) -> Result<Document<'_>, ParseError> {
     parser::parse_document(source, false, true).map_err(|e| e.with_loc(source))
 }
 
+/// Parses a template's Liquid only, requiring every Liquid block and delimiter to close.
+pub fn parse_liquid_strict(source: &str) -> Result<Document<'_>, ParseError> {
+    parser::parse_document(source, false, false).map_err(|e| e.with_loc(source))
+}
+
 /// JS `\s` / `String.prototype.trim` whitespace.
 pub(crate) fn is_js_space(c: char) -> bool {
     matches!(
@@ -454,5 +459,102 @@ mod tests {
         assert_eq!(liquid_tag_name("end█"), "end█");
         assert_eq!(liquid_tag_name("if█"), "if█");
         assert_eq!(liquid_tag_name("if{% foo %}"), "if{%");
+    }
+
+    #[test]
+    fn parse_liquid_strict_ignores_html_but_enforces_liquid_structure() {
+        let doc = parse_liquid_strict("<div>{% if a %}</div>{% endif %}").unwrap();
+        assert_eq!(doc.children.len(), 2);
+        assert!(matches!(doc.children[0], ast::Node::TextNode(_)));
+        assert!(matches!(doc.children[1], ast::Node::LiquidTag(_)));
+
+        let broken_assign = parse_liquid_strict("<div>{% assign = 1 %}").unwrap();
+        assert_eq!(broken_assign.children.len(), 2);
+        assert!(matches!(
+            &broken_assign.children[1],
+            ast::Node::LiquidTag(t) if t.name == "assign"
+        ));
+
+        let unclosed_if = parse_liquid_strict("<div>{% if a %}</div>").unwrap_err();
+        assert!(unclosed_if.message.contains("LiquidTag 'if' was closed"));
+
+        let unclosed_raw = parse_liquid_strict("{% raw %}hello").unwrap_err();
+        assert!(unclosed_raw
+            .message
+            .contains("LiquidRawTag 'raw' was closed"));
+
+        assert!(parse_liquid_strict("{{ x").is_err());
+        assert!(parse_liquid_strict("{% if a").is_err());
+        assert!(parse_liquid_strict("{% if a %}{% endfor %}").is_err());
+        assert!(parse_liquid_strict("{% endif %}").is_err());
+        assert!(parse_liquid_strict("{% capture x %}{% else %}{% endcapture %}").is_err());
+
+        let unclosed_liquid = parse_liquid_strict("{% liquid\n  if a\n%}").unwrap();
+        assert!(matches!(
+            &unclosed_liquid.children[0],
+            ast::Node::LiquidTag(t)
+                if t.name == "liquid"
+                    && t.reason.as_deref() == Some("Unclosed block tag 'if' in {% liquid %} block")
+        ));
+    }
+
+    #[test]
+    fn javascript_and_stylesheet_bodies_are_literal_raw_text() {
+        let js_src = "{% javascript %}const a = '{% endif %}'; const b = '{{';{% endjavascript %}";
+        for parse_fn in [parse, parse_liquid, parse_liquid_strict] {
+            let js_doc = parse_fn(js_src).unwrap();
+            let ast::Node::LiquidRawTag(js_tag) = &js_doc.children[0] else {
+                panic!("expected LiquidRawTag for javascript");
+            };
+            assert_eq!(js_tag.name, "javascript");
+            assert_eq!(
+                js_tag.body.value,
+                "const a = '{% endif %}'; const b = '{{';"
+            );
+            assert_eq!(js_tag.body.nodes.len(), 1);
+            assert!(matches!(js_tag.body.nodes[0], ast::Node::TextNode(_)));
+        }
+
+        let css_src = "{% stylesheet %}/* {% endif %} {{ */{% endstylesheet %}";
+        for parse_fn in [parse, parse_liquid, parse_liquid_strict] {
+            let css_doc = parse_fn(css_src).unwrap();
+            let ast::Node::LiquidRawTag(css_tag) = &css_doc.children[0] else {
+                panic!("expected LiquidRawTag for stylesheet");
+            };
+            assert_eq!(css_tag.name, "stylesheet");
+            assert_eq!(css_tag.body.value, "/* {% endif %} {{ */");
+            assert_eq!(css_tag.body.nodes.len(), 1);
+            assert!(matches!(css_tag.body.nodes[0], ast::Node::TextNode(_)));
+        }
+
+        let trailing_endif =
+            parse_liquid_strict("{% javascript %}const b = '{{';{% endjavascript %}{% endif %}")
+                .unwrap_err();
+        assert!(trailing_endif
+            .message
+            .contains("Attempting to close LiquidTag 'if' before it was opened"));
+
+        let after_comment = parse_liquid_strict(
+            "{% comment %}{% javascript %}{% endcomment %}{% endif %}{% endjavascript %}",
+        )
+        .unwrap_err();
+        assert!(after_comment
+            .message
+            .contains("Attempting to close LiquidTag 'if' before it was opened"));
+
+        let style_endif = parse_liquid_strict("{% style %}{% endif %}{% endstyle %}").unwrap_err();
+        assert!(style_endif
+            .message
+            .contains("Attempting to close LiquidTag 'if' before it was opened"));
+
+        let unclosed_js = parse_liquid_strict("{% javascript %}const a = 1;").unwrap_err();
+        assert!(unclosed_js
+            .message
+            .contains("Attempting to end parsing before LiquidRawTag 'javascript' was closed"));
+
+        let unclosed_css = parse_liquid_strict("{% stylesheet %}.a {}").unwrap_err();
+        assert!(unclosed_css
+            .message
+            .contains("Attempting to end parsing before LiquidRawTag 'stylesheet' was closed"));
     }
 }

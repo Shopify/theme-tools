@@ -31,7 +31,7 @@ export interface TagDefinitionTag<M = unknown> {
 
 export interface TagDefinitionRaw<M = unknown> {
   kind: TagKind.Raw;
-  /** true for javascript/style/stylesheet, false for raw/comment/schema. doc uses liquid-doc-parser. */
+  /** true for style, false for raw/comment/schema/javascript/stylesheet. doc uses liquid-doc-parser. */
   parseLiquidInBody?: boolean;
   parse(name: string, markup: MarkupParser, parser: Parser): M;
   /** Where this tag's body ends, following the Liquid tag class that parses it. */

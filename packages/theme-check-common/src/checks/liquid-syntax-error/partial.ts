@@ -40,8 +40,8 @@ export function checkPartialTag(node: LiquidTag, context: Context): void {
   }
 }
 
-export function checkPartialParserError(error: Error, context: Context, source: string): void {
-  if (!PARTIAL_PARSER_ERROR_MESSAGES.has(error.message)) return;
+export function checkPartialParserError(error: Error, context: Context, source: string): boolean {
+  if (!PARTIAL_PARSER_ERROR_MESSAGES.has(error.message)) return false;
 
   const [startIndex, endIndex] = error.message.includes(
     "Unclosed block tag 'partial' in {% liquid %} block",
@@ -57,6 +57,7 @@ export function checkPartialParserError(error: Error, context: Context, source: 
     startIndex,
     endIndex,
   });
+  return true;
 }
 
 function hasInvalidPartialName(value: string): boolean {
