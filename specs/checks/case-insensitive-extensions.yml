@@ -1,0 +1,205 @@
+cases:
+  - name: checks a snippet with an uppercase .LIQUID extension for Liquid syntax errors
+    checks: [LiquidSyntaxError]
+    files:
+      snippets/card.LIQUID: "{% assign = 1 %}"
+    offenses:
+      - check: LiquidSyntaxError
+        file: snippets/card.LIQUID
+        message: "Syntax error in 'assign' tag"
+        start: [0, 0]
+        highlight: "{% assign = 1 %}"
+
+  - name: checks a section with a mixed-case .Liquid extension
+    checks: [LiquidSyntaxError]
+    files:
+      sections/hero.Liquid: "{% if true %}ok{% endif %}"
+
+  - name: checks a section group with an uppercase .JSON extension for JSON syntax errors
+    checks: [JSONSyntaxError]
+    files:
+      sections/top-group.JSON: '{"type": "header", "name": "Top", "sections": {'
+    offenses:
+      - check: JSONSyntaxError
+        file: sections/top-group.JSON
+        message: Expecting a closing brace (})
+        start: [0, 47]
+        highlight: ""
+      - check: JSONSyntaxError
+        file: sections/top-group.JSON
+        message: Expecting a closing brace (})
+        start: [0, 47]
+        highlight: ""
+
+  - name: checks a template with an uppercase .JSON extension against an uppercase .LIQUID section schema
+    checks: [ValidSettingsKey]
+    files:
+      sections/hero.LIQUID: |-
+        <div>Hello</div>
+        {% schema %}
+        {
+          "name": "Hero",
+          "settings": [
+            { "type": "text", "id": "heading", "label": "Heading" }
+          ]
+        }
+        {% endschema %}
+      templates/index.JSON: '{"sections":{"main":{"type":"hero","settings":{"unknown_key":"x"}}},"order":["main"]}'
+    offenses:
+      - check: ValidSettingsKey
+        file: templates/index.JSON
+        message: "Setting 'unknown_key' does not exist in 'sections/hero.liquid'."
+        start: [0, 47]
+        highlight: '"unknown_key"'
+
+  - name: checks a template with an uppercase .JSON extension for missing sections
+    checks: [JSONMissingSection]
+    files:
+      templates/index.JSON: '{"sections":{"main":{"type":"missing"}},"order":["main"]}'
+    offenses:
+      - check: JSONMissingSection
+        file: templates/index.JSON
+        message: "Section type 'missing' does not refer to an existing section file"
+        start: [0, 28]
+        highlight: '"missing"'
+
+  - name: finds a section with an uppercase .LIQUID extension referenced from a JSON template
+    checks: [JSONMissingSection]
+    files:
+      sections/hero.LIQUID: "<div>Hello</div>"
+      templates/index.Json: '{"sections":{"main":{"type":"hero"}},"order":["main"]}'
+
+  - name: checks locales with uppercase .JSON extensions
+    checks: [MatchingTranslations]
+    files:
+      locales/en.default.JSON: '{"hello": "Hello"}'
+      locales/fr.JSON: '{}'
+    offenses:
+      - check: MatchingTranslations
+        file: locales/fr.JSON
+        message: "The translation for 'hello' is missing"
+        start: [0, 0]
+        highlight: '{}'
+        fix: |-
+          {
+            "hello": "TODO"
+          }
+
+  - name: allows block tags in templates with an uppercase .LIQUID extension
+    checks: [ValidBlockTagPlacement]
+    files:
+      templates/index.LIQUID: "{% block 'card' %}{% endblock %}"
+
+  - name: allows block tags in layouts with a mixed-case .Liquid extension
+    checks: [ValidBlockTagPlacement]
+    files:
+      layout/theme.Liquid: "{% block 'card' %}{% endblock %}"
+
+  - name: rejects block tags in uppercase-directory TEMPLATES files
+    checks: [ValidBlockTagPlacement]
+    files:
+      TEMPLATES/index.liquid: "{% block 'card' %}{% endblock %}"
+    offenses:
+      - check: ValidBlockTagPlacement
+        file: TEMPLATES/index.liquid
+        message: "The 'block' tag can only be used in templates/**/*.liquid and layout/*.liquid."
+        start: [0, 0]
+        highlight: "{% block 'card' %}{% endblock %}"
+
+  - name: resolves block parameters for a block with an uppercase .LIQUID extension
+    checks: [UndefinedObject]
+    docset: default
+    files:
+      blocks/card.LIQUID: |-
+        {{ heading }}
+        {{ missing_var }}
+        {% schema %}
+        {
+          "name": "Card",
+          "settings": [
+            { "type": "text", "id": "heading", "label": "Heading" }
+          ]
+        }
+        {% endschema %}
+    offenses:
+      - check: UndefinedObject
+        file: blocks/card.LIQUID
+        message: "Unknown object 'missing_var' used."
+        start: [1, 3]
+        highlight: "missing_var"
+
+  - name: provides checkout contextual objects in uppercase .LIQUID checkout layouts
+    checks: [UndefinedObject]
+    docset: default
+    files:
+      layout/checkout.LIQUID: "{{ locale }} {{ checkout_stylesheets }}"
+
+  - name: provides checkout contextual objects in mixed-case .Liquid checkout layouts
+    checks: [UndefinedObject]
+    docset: default
+    files:
+      layout/checkout.Liquid: "{{ locale }} {{ checkout_stylesheets }}"
+
+  - name: does not treat uppercase directory or stem checkout layouts as checkout.liquid
+    checks: [UndefinedObject]
+    docset: default
+    files:
+      LAYOUT/checkout.liquid: "{{ locale }}"
+      layout/CHECKOUT.liquid: "{{ locale }}"
+    offenses:
+      - check: UndefinedObject
+        file: LAYOUT/checkout.liquid
+        message: "Unknown object 'locale' used."
+        start: [0, 3]
+        highlight: "locale"
+      - check: UndefinedObject
+        file: layout/CHECKOUT.liquid
+        message: "Unknown object 'locale' used."
+        start: [0, 3]
+        highlight: "locale"
+
+  - name: preserves special MaxFileSize limits for uppercase config settings JSON files
+    checks: [MaxFileSize]
+    files:
+      config/settings_data.JSON: ['{"d":"', { repeat: a, times: 300000 }, '"}']
+      config/settings_schema.Json: ['[{"d":"', { repeat: a, times: 300000 }, '"}]']
+
+  - name: does not apply special MaxFileSize settings override to uppercase stem filenames
+    checks: [MaxFileSize]
+    files:
+      config/SETTINGS_DATA.JSON: ['{"d":"', { repeat: a, times: 262137 }, '"}']
+    offenses:
+      - check: MaxFileSize
+        file: config/SETTINGS_DATA.JSON
+        message: Theme file is too large. It is 262145 bytes but the limit is 256 KB.
+        start: [0, 0]
+        highlight: ['{"d":"', { repeat: a, times: 262137 }, '"}']
+
+  - name: runs settings schema checks on uppercase config/settings_schema.JSON
+    checks: [ValidRangeDefault, ValidVisibleIf]
+    files:
+      config/settings_schema.JSON: |-
+        [
+          {
+            "name": "Colors",
+            "settings": [
+              { "type": "checkbox", "id": "show_banner", "label": "Show banner", "default": true },
+              {
+                "type": "range",
+                "id": "padding",
+                "label": "Padding",
+                "min": 0,
+                "max": 100,
+                "step": 10,
+                "default": 15,
+                "visible_if": "{{ settings.show_banner }}"
+              }
+            ]
+          }
+        ]
+    offenses:
+      - check: ValidRangeDefault
+        file: config/settings_schema.JSON
+        message: 'Default value 15 for range setting "padding" is not aligned to step 10 in range [0, 100].'
+        start: [12, 19]
+        highlight: "15"

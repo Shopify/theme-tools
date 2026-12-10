@@ -1,3 +1,4 @@
+import * as path from '../../path';
 import {
   Severity,
   SourceCodeType,
@@ -89,16 +90,14 @@ function maxFileSizeLimit(relativePath: string): MaxFileSizeLimit | undefined {
 }
 
 function maxFileSizeLimitKey(relativePath: string): MaxFileSizeLimitKey | undefined {
+  const canonicalPath = path.canonicalizeExtension(relativePath);
   return MAX_FILE_SIZE_LIMIT_KEYS.find((key) => {
     if (key.endsWith('*.json')) {
       const [prefix, extension] = key.split('*');
-      return (
-        matchesThemePathPrefix(relativePath, prefix) &&
-        relativePath.toLowerCase().endsWith(extension)
-      );
+      return matchesThemePathPrefix(canonicalPath, prefix) && canonicalPath.endsWith(extension);
     }
 
-    return matchesThemePath(relativePath, key);
+    return matchesThemePath(canonicalPath, key);
   });
 }
 

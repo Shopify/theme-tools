@@ -159,7 +159,9 @@ struct JsonVisibleIf {
 }
 
 fn create_json<'a>(cx: &mut Context<'a>) -> Option<Box<dyn JsonCheck<'a> + 'a>> {
-    if cx.to_relative_path(cx.uri()) != "config/settings_schema.json" {
+    if crate::path::canonicalize_extension(&cx.to_relative_path(cx.uri()))
+        != "config/settings_schema.json"
+    {
         return None;
     }
     Some(Box::new(JsonVisibleIf {
@@ -342,12 +344,27 @@ fn validate_lookup(lookup: &VariableLookup, vars: &Vars) -> Result<Option<String
 /// collected before a malformed group threw.
 fn get_global_settings(cx: &Context) -> HashSet<String> {
     let mut global_settings = HashSet::new();
-    let Ok(source) = cx
+    let source = match cx
         .deps
         .fs
         .read_file(&cx.to_uri("config/settings_schema.json"))
-    else {
-        return global_settings;
+    {
+        Ok(source) => source,
+        Err(_) => {
+            let Ok(entries) = cx.deps.fs.read_directory(&cx.to_uri("config")) else {
+                return global_settings;
+            };
+            let Some((entry_uri, _)) = entries.into_iter().find(|(uri, _)| {
+                crate::path::canonicalize_extension(&cx.to_relative_path(uri))
+                    == "config/settings_schema.json"
+            }) else {
+                return global_settings;
+            };
+            let Ok(source) = cx.deps.fs.read_file(&entry_uri) else {
+                return global_settings;
+            };
+            source
+        }
     };
     let Some(Value::Array(groups)) = parse_json(&source) else {
         return global_settings;

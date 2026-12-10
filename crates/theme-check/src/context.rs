@@ -427,7 +427,32 @@ impl<'a> Deps<'a> {
 
     /// `fileExists(uri)`
     pub fn file_exists(&self, uri: &str) -> bool {
-        self.fs.stat(uri).is_ok()
+        if self.fs.stat(uri).is_ok() {
+            return true;
+        }
+        // Shopify treats `.liquid` and `.json` extensions case-insensitively.
+        let ext = if path::has_extension(uri, ".liquid") {
+            ".liquid"
+        } else if path::has_extension(uri, ".json") {
+            ".json"
+        } else {
+            return false;
+        };
+        let target_base = path::basename(uri, None);
+        let target_stem = &target_base[..target_base.len() - ext.len()];
+        let Ok(entries) = self.fs.read_directory(&path::dirname(uri)) else {
+            return false;
+        };
+        entries.into_iter().any(|(entry_uri, entry_type)| {
+            if entry_type != FileType::File {
+                return false;
+            }
+            let entry_base = path::basename(&entry_uri, None);
+            entry_base.len() == target_base.len()
+                && entry_base.is_char_boundary(entry_base.len() - ext.len())
+                && &entry_base[..entry_base.len() - ext.len()] == target_stem
+                && path::has_extension(&entry_base, ext)
+        })
     }
 
     /// `fileSize(uri)` (0 when missing)
@@ -441,7 +466,7 @@ impl<'a> Deps<'a> {
             .read_directory(&path::join(&self.root_uri, &["locales"]))?;
         Ok(files
             .into_iter()
-            .find(|(uri, _)| uri.ends_with(postfix))
+            .find(|(uri, _)| path::has_extension(uri, postfix))
             .map(|(uri, _)| uri))
     }
 
@@ -457,10 +482,9 @@ impl<'a> Deps<'a> {
     }
 
     fn compute_default_translations(&self, postfix: &str) -> Option<Value> {
-        let buffer = self
-            .theme
-            .iter()
-            .find(|f| !f.is_liquid() && f.uri.contains("locales") && f.uri.ends_with(postfix));
+        let buffer = self.theme.iter().find(|f| {
+            !f.is_liquid() && f.uri.contains("locales") && path::has_extension(&f.uri, postfix)
+        });
         if let Some(v) = buffer
             .and_then(|f| parse_json(f.source))
             .filter(crate::json::truthy)
@@ -537,21 +561,23 @@ impl<'a> Deps<'a> {
         if !self.providers.theme_schemas {
             return None;
         }
+        let canonical = path::canonicalize_extension(relative_path);
         let i = match &self.doc_definition_keys {
             // `filePathSupportsLiquidDoc(file.uri)`
             Some(keys) => keys
-                .get(relative_path)
+                .get(canonical.as_ref())
                 .copied()
                 .filter(|&i| is_snippet(&self.theme[i].uri) || is_block(&self.theme[i].uri))?,
             None => *self
                 .doc_def_lookup
                 .lock()
                 .unwrap()
-                .entry(relative_path.to_string())
+                .entry(canonical.into_owned())
                 .or_insert_with(|| {
-                    self.theme
-                        .iter()
-                        .position(|f| f.uri.ends_with(relative_path))
+                    let target = path::canonicalize_extension(relative_path);
+                    self.theme.iter().position(|f| {
+                        path::canonicalize_extension(&f.uri).ends_with(target.as_ref())
+                    })
                 })
                 .as_ref()?,
         };

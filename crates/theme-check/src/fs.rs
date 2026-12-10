@@ -142,7 +142,7 @@ pub(crate) fn theme_files(
             // ponytail: ignored directories like `node_modules` are walked too, so one that can't
             // be listed fails the run. Skip ignored directories here if that happens.
             theme_files(fs, &p, out)?;
-        } else if name.ends_with(".liquid") || name.ends_with(".json") {
+        } else if path::has_extension(&name, ".liquid") || path::has_extension(&name, ".json") {
             out.push(p);
         }
     }

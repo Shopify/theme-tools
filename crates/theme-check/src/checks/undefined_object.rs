@@ -100,7 +100,7 @@ impl<'a> Check<'a> {
 /// `getContextualObjects(relativePath, mode)`
 fn contextual_objects(relative_path: &str, mode: Mode) -> &'static [&'static str] {
     const BLOCK_CONTEXTUAL_OBJECTS: &[&str] = &["app", "section", "recommendations", "block"];
-    if relative_path.starts_with("layout/checkout.liquid") {
+    if path::canonicalize_extension(relative_path).starts_with("layout/checkout.liquid") {
         &[
             "locale",
             "direction",

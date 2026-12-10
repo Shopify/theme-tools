@@ -10,6 +10,7 @@ import {
   isObjectNode,
 } from '../../types';
 import { getLocEnd, getLocStart, nodeAtPath } from '../../json';
+import * as path from '../../path';
 import { getSchema, isSectionSchema } from '../../to-schema';
 import { BlockDefNodeWithPath, getBlocks } from '../../utils';
 
@@ -97,7 +98,7 @@ export const ValidSelectDefaultSettingsSchema: JSONCheckDefinition = {
   meta: { ...meta, type: SourceCodeType.JSON },
 
   create(context) {
-    const relativePath = context.toRelativePath(context.file.uri);
+    const relativePath = path.canonicalizeExtension(context.toRelativePath(context.file.uri));
     if (relativePath !== 'config/settings_schema.json') return {};
 
     const report: Report = (message, node) =>

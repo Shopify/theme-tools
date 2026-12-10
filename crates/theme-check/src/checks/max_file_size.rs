@@ -117,24 +117,18 @@ fn max_file_size_limit(relative_path: &str) -> Option<(f64, Measurement)> {
     if relative_path == DRAFTS_DIRECTORY || relative_path.starts_with("_drafts/") {
         return None;
     }
+    let canonical = crate::path::canonicalize_extension(relative_path);
+    let canonical = canonical.as_ref();
     let &(_, bytes, measurement) =
         MAX_FILE_SIZE_LIMITS
             .iter()
             .find(|(key, ..)| match key.split_once('*') {
                 Some((prefix, extension)) => {
-                    matches_theme_path_prefix(relative_path, prefix)
-                        && ends_with_ignore_ascii_case(relative_path, extension)
+                    matches_theme_path_prefix(canonical, prefix) && canonical.ends_with(extension)
                 }
-                None => matches_theme_path(relative_path, key),
+                None => matches_theme_path(canonical, key),
             })?;
     Some((bytes, measurement))
-}
-
-/// `relativePath.toLowerCase().endsWith(extension)` for `.json` (no non-ASCII character
-/// lowercases into it).
-fn ends_with_ignore_ascii_case(s: &str, extension: &str) -> bool {
-    s.len() >= extension.len()
-        && s.as_bytes()[s.len() - extension.len()..].eq_ignore_ascii_case(extension.as_bytes())
 }
 
 fn matches_theme_path(relative_path: &str, theme_path: &str) -> bool {
@@ -170,6 +164,13 @@ mod tests {
     fn limits_and_formatting() {
         assert!(max_file_size_limit("templates/product.JSON")
             .is_some_and(|(b, _)| b == 512.0 * KILOBYTE));
+        assert!(max_file_size_limit("config/settings_data.JSON")
+            .is_some_and(|(b, _)| b == 1.5 * MEGABYTE));
+        assert!(max_file_size_limit("config/settings_schema.Json")
+            .is_some_and(|(b, _)| b == 512.0 * KILOBYTE));
+        assert!(max_file_size_limit("config/SETTINGS_DATA.JSON")
+            .is_some_and(|(b, _)| b == 256.0 * KILOBYTE));
+        assert!(max_file_size_limit("CONFIG/settings_data.json").is_none());
         assert!(
             max_file_size_limit("workspace/themes/1/templates/index.liquid")
                 .is_some_and(|(b, _)| b == 256.0 * KILOBYTE)

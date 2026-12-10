@@ -34,9 +34,10 @@ export const MatchingTranslations: JSONCheckDefinition = {
     const relativePath = context.toRelativePath(fileUri);
     const ast = file.ast;
     const isLocaleFile = relativePath.startsWith('locales/');
+    const lowerFileUri = fileUri.toLowerCase();
     const isDefaultTranslationsFile =
-      fileUri.endsWith('.default.json') || fileUri.endsWith('.default.schema.json');
-    const isSchemaTranslationFile = fileUri.endsWith('.schema.json');
+      lowerFileUri.endsWith('.default.json') || lowerFileUri.endsWith('.default.schema.json');
+    const isSchemaTranslationFile = lowerFileUri.endsWith('.schema.json');
 
     if (!isLocaleFile || ast instanceof Error) {
       // No need to lint a file that isn't a translation file, we return an

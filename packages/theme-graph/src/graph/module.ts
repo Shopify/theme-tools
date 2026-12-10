@@ -30,6 +30,27 @@ import { extname } from '../utils';
  * ThemeGraph (no need for a `visited` property on modules, etc.)
  */
 const ModuleCache: WeakMap<ThemeGraph, Map<string, ThemeModule>> = new WeakMap();
+const ActualUriMap: WeakMap<ThemeGraph, Map<string, UriString>> = new WeakMap();
+
+export function registerActualUris(themeGraph: ThemeGraph, uris: UriString[]): void {
+  let map = ActualUriMap.get(themeGraph);
+  if (!map) {
+    map = new Map();
+    ActualUriMap.set(themeGraph, map);
+  }
+  for (const rawUri of uris) {
+    const uri = path.normalize(rawUri);
+    const canonical = path.canonicalizeExtension(uri);
+    if (!map.has(canonical) || uri === canonical) {
+      map.set(canonical, uri);
+    }
+  }
+}
+
+export function resolveActualUri(themeGraph: ThemeGraph, uri: UriString): UriString {
+  const canonical = path.canonicalizeExtension(uri);
+  return ActualUriMap.get(themeGraph)?.get(canonical) ?? uri;
+}
 
 export function getModule(themeGraph: ThemeGraph, uri: UriString): ThemeModule | undefined {
   const cache = getCache(themeGraph);
@@ -53,7 +74,7 @@ export function getModule(themeGraph: ThemeGraph, uri: UriString): ThemeModule |
     }
 
     case relativePath.startsWith('sections'): {
-      if (relativePath.endsWith('.json')) {
+      if (relativePath.toLowerCase().endsWith('.json')) {
         return getSectionGroupModule(themeGraph, path.basename(uri, '.json'));
       }
       return getSectionModule(themeGraph, path.basename(uri, '.liquid'));
@@ -74,7 +95,7 @@ export function getModule(themeGraph: ThemeGraph, uri: UriString): ThemeModule |
  * like a `.DS_Store` or a `.keep`, isn't one, so it has no module.
  */
 export function getTemplateModule(themeGraph: ThemeGraph, uri: UriString): ThemeModule | undefined {
-  const extension = extname(uri);
+  const extension = extname(uri).toLowerCase();
   switch (extension) {
     case 'json': {
       return module(themeGraph, {
@@ -103,7 +124,10 @@ export function getTemplateModule(themeGraph: ThemeGraph, uri: UriString): Theme
 }
 
 export function getThemeBlockModule(themeGraph: ThemeGraph, blockType: string): LiquidModule {
-  const uri = path.join(themeGraph.rootUri, 'blocks', `${blockType}.liquid`);
+  const uri = resolveActualUri(
+    themeGraph,
+    path.join(themeGraph.rootUri, 'blocks', `${blockType}.liquid`),
+  );
   return module(themeGraph, {
     type: ModuleType.Liquid,
     kind: LiquidModuleKind.Block,
@@ -114,7 +138,10 @@ export function getThemeBlockModule(themeGraph: ThemeGraph, blockType: string): 
 }
 
 export function getSectionModule(themeGraph: ThemeGraph, sectionType: string): LiquidModule {
-  const uri = path.join(themeGraph.rootUri, 'sections', `${sectionType}.liquid`);
+  const uri = resolveActualUri(
+    themeGraph,
+    path.join(themeGraph.rootUri, 'sections', `${sectionType}.liquid`),
+  );
   return module(themeGraph, {
     type: ModuleType.Liquid,
     kind: LiquidModuleKind.Section,
@@ -128,7 +155,10 @@ export function getSectionGroupModule(
   themeGraph: ThemeGraph,
   sectionGroupType: string,
 ): JsonModule {
-  const uri = path.join(themeGraph.rootUri, 'sections', `${sectionGroupType}.json`);
+  const uri = resolveActualUri(
+    themeGraph,
+    path.join(themeGraph.rootUri, 'sections', `${sectionGroupType}.json`),
+  );
   return module(themeGraph, {
     type: ModuleType.Json,
     kind: JsonModuleKind.SectionGroup,
@@ -197,7 +227,10 @@ export function assetSources(asset: string): string[] {
 }
 
 export function getSnippetModule(themeGraph: ThemeGraph, snippet: string): LiquidModule {
-  const uri = path.join(themeGraph.rootUri, 'snippets', `${snippet}.liquid`);
+  const uri = resolveActualUri(
+    themeGraph,
+    path.join(themeGraph.rootUri, 'snippets', `${snippet}.liquid`),
+  );
   return module(themeGraph, {
     type: ModuleType.Liquid,
     kind: LiquidModuleKind.Snippet,
@@ -213,7 +246,10 @@ export function getLayoutModule(
 ): LiquidModule | undefined {
   if (layoutName === false) return undefined;
   if (layoutName === undefined) layoutName = 'theme';
-  const uri = path.join(themeGraph.rootUri, 'layout', `${layoutName}.liquid`);
+  const uri = resolveActualUri(
+    themeGraph,
+    path.join(themeGraph.rootUri, 'layout', `${layoutName}.liquid`),
+  );
   return module(themeGraph, {
     type: ModuleType.Liquid,
     kind: LiquidModuleKind.Layout,

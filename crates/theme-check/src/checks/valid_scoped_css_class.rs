@@ -159,8 +159,10 @@ impl ScopedCssClasses {
         }
         // getAllThemeCSSClasses
         let mut all = assets.clone();
-        for u in recursive_read_directory(deps.fs, &deps.to_uri(""), &|u| u.ends_with(".liquid"))
-            .unwrap_or_default()
+        for u in recursive_read_directory(deps.fs, &deps.to_uri(""), &|u| {
+            crate::path::has_extension(u, ".liquid")
+        })
+        .unwrap_or_default()
         {
             add(u, &mut all);
         }

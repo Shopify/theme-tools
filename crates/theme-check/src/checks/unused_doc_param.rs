@@ -102,7 +102,11 @@ fn provided_params(cx: &Context) -> Option<HashSet<String>> {
     let snippet_name = relative_path
         .strip_prefix("snippets/")
         .unwrap_or(&relative_path);
-    let snippet_name = snippet_name.strip_suffix(".liquid").unwrap_or(snippet_name);
+    let snippet_name = if crate::path::has_extension(snippet_name, ".liquid") {
+        &snippet_name[..snippet_name.len() - ".liquid".len()]
+    } else {
+        snippet_name
+    };
 
     let mut source_uris: Vec<&str> = Vec::new();
     for r in references.iter().filter(|r| r.ref_type == RefType::Direct) {
@@ -118,7 +122,7 @@ fn provided_params(cx: &Context) -> Option<HashSet<String>> {
     let mut provided = HashSet::new();
     for source_uri in source_uris {
         let source = cx.deps.fs.read_file(source_uri).ok()?;
-        if !source_uri.ends_with(".liquid") {
+        if !crate::path::has_extension(source_uri, ".liquid") {
             return None;
         }
         let doc = liquid_parser::parse(&source).ok()?;

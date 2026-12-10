@@ -99,9 +99,9 @@ impl<'a> SourceCode<'a> {
     }
 }
 
-/// `toSourceCode(uri, source)`: Liquid if the uri ends in `.liquid`, JSON otherwise.
+/// `toSourceCode(uri, source)`: Liquid if the uri ends in `.liquid` (case-insensitive), JSON otherwise.
 pub fn to_source_code<'a>(uri: &str, source: &'a str) -> SourceCode<'a> {
-    let ast = if uri.ends_with(".liquid") {
+    let ast = if path::has_extension(uri, ".liquid") {
         Ast::Liquid(liquid_parser::parse(source))
     } else {
         Ast::Json(to_json_node(source))

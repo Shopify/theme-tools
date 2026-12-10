@@ -82,7 +82,8 @@ impl<'a> LiquidCheck<'a> for Check {
 struct JsonStepCount;
 
 fn create_json<'a>(cx: &mut Context<'a>) -> Option<Box<dyn JsonCheck<'a> + 'a>> {
-    (cx.to_relative_path(cx.uri()) == "config/settings_schema.json")
+    (crate::path::canonicalize_extension(&cx.to_relative_path(cx.uri()))
+        == "config/settings_schema.json")
         .then(|| Box::new(JsonStepCount) as Box<dyn JsonCheck<'a> + 'a>)
 }
 

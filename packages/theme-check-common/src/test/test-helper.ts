@@ -95,7 +95,8 @@ export async function check(
       >;
     },
     async getDocDefinition(relativePath) {
-      const file = theme.find((file) => file.uri.endsWith(relativePath));
+      const canonical = path.canonicalizeExtension(relativePath);
+      const file = theme.find((file) => path.canonicalizeExtension(file.uri).endsWith(canonical));
       if (!file || !isLiquidHtmlNode(file.ast)) {
         return undefined;
       }

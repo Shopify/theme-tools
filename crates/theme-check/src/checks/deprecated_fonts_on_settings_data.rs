@@ -16,7 +16,8 @@ pub static DEPRECATED_FONTS_ON_SETTINGS_DATA: CheckDef = CheckDef {
 struct Check;
 
 fn create<'a>(cx: &mut Context<'a>) -> Option<Box<dyn JsonCheck<'a> + 'a>> {
-    (cx.to_relative_path(cx.uri()) == "config/settings_data.json")
+    (crate::path::canonicalize_extension(&cx.to_relative_path(cx.uri()))
+        == "config/settings_data.json")
         .then(|| Box::new(Check) as Box<dyn JsonCheck<'a> + 'a>)
 }
 

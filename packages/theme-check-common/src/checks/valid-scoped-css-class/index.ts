@@ -56,7 +56,7 @@ async function getAllThemeCSSClasses(
   try {
     const rootUri = toUri('');
     const liquidFiles = await recursiveReadDirectory(fs, rootUri, ([uri]) =>
-      uri.endsWith('.liquid'),
+      uri.toLowerCase().endsWith('.liquid'),
     );
     const results = await Promise.all(liquidFiles.map((uri) => getCSSClassesForURI(uri)));
     for (const classes of results) {

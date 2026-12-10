@@ -48,7 +48,7 @@ export function toSourceCode(
   source: string,
   version?: number,
 ): LiquidSourceCode | JSONSourceCode {
-  const isLiquid = uri.endsWith('.liquid');
+  const isLiquid = uri.toLowerCase().endsWith('.liquid');
 
   if (isLiquid) {
     return {

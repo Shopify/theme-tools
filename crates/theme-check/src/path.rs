@@ -385,13 +385,32 @@ pub fn dirname(uri: &str) -> String {
     format(&make(u.scheme, u.authority, d, u.query, u.fragment)).replace('\\', "/")
 }
 
-/// `basename(uri, ext?)`.
+/// `basename(uri, ext?)`. Strips `ext` case-insensitively.
 pub fn basename(uri: &str, ext: Option<&str>) -> String {
     let u = parse(uri);
     let base = posix_basename(&u.path);
     match ext {
-        Some(ext) if !ext.is_empty() => base.strip_suffix(ext).unwrap_or(base).to_string(),
+        Some(ext) if !ext.is_empty() && has_extension(base, ext) => {
+            base[..base.len() - ext.len()].to_string()
+        }
         _ => base.to_string(),
+    }
+}
+
+/// ASCII case-insensitive extension match (e.g. `has_extension("card.LIQUID", ".liquid")`).
+pub fn has_extension(path: &str, ext: &str) -> bool {
+    path.len() >= ext.len()
+        && path.as_bytes()[path.len() - ext.len()..].eq_ignore_ascii_case(ext.as_bytes())
+}
+
+/// Canonicalizes `.liquid` / `.json` suffix casing to lowercase.
+pub fn canonicalize_extension(uri: &str) -> std::borrow::Cow<'_, str> {
+    if has_extension(uri, ".liquid") && !uri.ends_with(".liquid") {
+        std::borrow::Cow::Owned(format!("{}.liquid", &uri[..uri.len() - ".liquid".len()]))
+    } else if has_extension(uri, ".json") && !uri.ends_with(".json") {
+        std::borrow::Cow::Owned(format!("{}.json", &uri[..uri.len() - ".json".len()]))
+    } else {
+        std::borrow::Cow::Borrowed(uri)
     }
 }
 
@@ -424,7 +443,11 @@ mod tests {
         assert_eq!(dirname("file:///sections/a.liquid"), "file:///sections");
         assert_eq!(dirname("file:///a.liquid"), "file:///");
         assert_eq!(basename("file:///sections/a.liquid", Some(".liquid")), "a");
+        assert_eq!(basename("file:///sections/a.LIQUID", Some(".liquid")), "a");
         assert_eq!(basename("file:///sections/a.liquid", None), "a.liquid");
+        assert!(has_extension("file:///snippets/card.LIQUID", ".liquid"));
+        assert!(has_extension("file:///templates/index.Json", ".json"));
+        assert!(!has_extension("file:///snippets/card.css", ".liquid"));
         assert_eq!(normalize("file:///a/%zz%41"), "file:///a/%zzA");
         assert_eq!(
             file_uri("/Users/me/a b/#x?.liquid"),

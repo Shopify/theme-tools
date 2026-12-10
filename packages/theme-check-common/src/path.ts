@@ -33,7 +33,18 @@ export function dirname(uri: UriString | URI): UriString {
 
 export function basename(uri: UriString | URI, ext?: string): string {
   const base = Utils.basename(asUri(uri));
-  return ext ? base.replace(new RegExp(`${ext.replace(/\./g, '\\.')}$`), '') : base;
+  return ext ? base.replace(new RegExp(`${ext.replace(/\./g, '\\.')}$`, 'i'), '') : base;
+}
+
+export function canonicalizeExtension(uri: UriString): UriString {
+  const lower = uri.toLowerCase();
+  if (lower.endsWith('.liquid')) {
+    return `${uri.slice(0, -'.liquid'.length)}.liquid`;
+  }
+  if (lower.endsWith('.json')) {
+    return `${uri.slice(0, -'.json'.length)}.json`;
+  }
+  return uri;
 }
 
 export function fsPath(uri: UriString | URI): string {

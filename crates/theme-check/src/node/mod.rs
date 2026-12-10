@@ -145,7 +145,7 @@ fn glob_theme_files(dir: &str, crawl: bool, out: &mut Vec<String>) {
         } else {
             format!("{dir}/{name}")
         };
-        if name.ends_with(".liquid") || name.ends_with(".json") {
+        if path::has_extension(&name, ".liquid") || path::has_extension(&name, ".json") {
             out.push(p.clone());
         }
         if crawl {
@@ -369,12 +369,17 @@ pub(crate) fn check_theme(
         theme
             .iter()
             .enumerate()
-            .map(|(i, f)| (path::relative(&f.uri, root_uri), i))
+            .map(|(i, f)| {
+                (
+                    path::canonicalize_extension(&path::relative(&f.uri, root_uri)).into_owned(),
+                    i,
+                )
+            })
             .collect(),
     );
     let mut css_class_uris: HashSet<String> = theme
         .iter()
-        .filter(|f| f.uri.ends_with(".liquid"))
+        .filter(|f| path::has_extension(&f.uri, ".liquid"))
         .map(|f| f.uri.clone())
         .collect();
     if let Ok(assets) = fs.read_directory(&path::join(root_uri, &["assets"])) {

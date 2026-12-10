@@ -6,6 +6,7 @@ import {
   isObjectNode,
 } from '../../types';
 import { getLocStart, getLocEnd } from '../../json';
+import * as path from '../../path';
 import { DEPRECATED_FONT_HANDLES } from '../deprecated-fonts-on-sections-and-blocks/deprecated-fonts-data';
 
 export const DeprecatedFontsOnSettingsSchema: JSONCheckDefinition = {
@@ -24,7 +25,7 @@ export const DeprecatedFontsOnSettingsSchema: JSONCheckDefinition = {
   },
 
   create(context) {
-    const relativePath = context.toRelativePath(context.file.uri);
+    const relativePath = path.canonicalizeExtension(context.toRelativePath(context.file.uri));
     if (relativePath !== 'config/settings_schema.json') return {};
 
     return {

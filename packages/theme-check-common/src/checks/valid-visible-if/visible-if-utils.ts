@@ -1,6 +1,7 @@
 import { type LiquidVariableLookup, NodeTypes, toLiquidHtmlAST } from '@shopify/liquid-html-parser';
 import { Context, SourceCodeType } from '../..';
 import { parseJSON } from '../../json';
+import * as path from '../../path';
 import { visit } from '../../visitor';
 
 export type Vars = { [key: string]: Vars | true };
@@ -133,8 +134,24 @@ export async function getGlobalSettings(context: Context<SourceCodeType>) {
   const globalSettings: string[] = [];
 
   try {
+    let settingsFile: string | undefined;
     const uri = context.toUri('config/settings_schema.json');
-    const settingsFile = await context.fs.readFile(uri);
+    try {
+      settingsFile = await context.fs.readFile(uri);
+    } catch {
+      const entries = await context.fs.readDirectory(context.toUri('config'));
+      const match = entries.find(
+        ([entryUri]) =>
+          path.canonicalizeExtension(context.toRelativePath(entryUri)) ===
+          'config/settings_schema.json',
+      );
+      if (match) {
+        settingsFile = await context.fs.readFile(match[0]);
+      }
+    }
+    if (settingsFile === undefined) {
+      return globalSettings;
+    }
     const settings = parseJSON(settingsFile);
     if (Array.isArray(settings)) {
       for (const group of settings) {
