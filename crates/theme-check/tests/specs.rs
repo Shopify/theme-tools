@@ -3,6 +3,7 @@
 //! Prints each failure, and fails when there's one.
 
 use serde_json::{json, Map, Value};
+use std::collections::HashMap;
 use std::path::Path;
 use theme_check::context::{CheckDef, Config, Deps, FileSystem, Mode, Offense};
 use theme_check::context::{FileStat, FileType, Providers, RecordedCall};
@@ -16,6 +17,8 @@ use theme_check::source::{to_source_code, Position, SourceCode};
 /// test/MockFileSystem.ts over `{ '.theme-check.yml': '', ...themeDesc }`, rooted at `file:///`.
 struct MockFs {
     files: Map<String, Value>,
+    raw_bytes: HashMap<String, Vec<u8>>,
+    file_sizes: HashMap<String, u64>,
     /// Files are strings, directories objects (JS key order).
     tree: Value,
 }
@@ -24,6 +27,14 @@ const ROOT: &str = "file:///";
 
 impl MockFs {
     fn new(theme_desc: &Map<String, Value>) -> Self {
+        Self::with_metadata(theme_desc, HashMap::new(), HashMap::new())
+    }
+
+    fn with_metadata(
+        theme_desc: &Map<String, Value>,
+        raw_bytes: HashMap<String, Vec<u8>>,
+        file_sizes: HashMap<String, u64>,
+    ) -> Self {
         let mut files = Map::new();
         files.insert(".theme-check.yml".into(), json!(""));
         for (k, v) in theme_desc {
@@ -44,7 +55,12 @@ impl MockFs {
                 js_insert(m, segs[segs.len() - 1].to_string(), source.clone());
             }
         }
-        MockFs { files, tree }
+        MockFs {
+            files,
+            raw_bytes,
+            file_sizes,
+            tree,
+        }
     }
 
     fn root_relative(uri: &str) -> String {
@@ -58,6 +74,14 @@ impl FileSystem for MockFs {
             Some(Value::String(s)) => Ok(s.clone()),
             _ => Err("File not found".into()),
         }
+    }
+
+    fn read_bytes(&self, uri: &str) -> Result<Vec<u8>, String> {
+        let rel = Self::root_relative(uri);
+        if let Some(bytes) = self.raw_bytes.get(&rel) {
+            return Ok(bytes.clone());
+        }
+        self.read_file(uri).map(String::into_bytes)
     }
 
     fn read_directory(&self, uri: &str) -> Result<Vec<(String, FileType)>, String> {
@@ -91,7 +115,16 @@ impl FileSystem for MockFs {
     }
 
     fn stat(&self, uri: &str) -> Result<FileStat, String> {
-        if let Some(Value::String(s)) = self.files.get(&Self::root_relative(uri)) {
+        let rel = Self::root_relative(uri);
+        if let Some(&size) = self.file_sizes.get(&rel) {
+            return Ok(FileStat {
+                size: size as usize,
+            });
+        }
+        if let Some(bytes) = self.raw_bytes.get(&rel) {
+            return Ok(FileStat { size: bytes.len() });
+        }
+        if let Some(Value::String(s)) = self.files.get(&rel) {
             if !s.is_empty() {
                 return Ok(FileStat {
                     size: theme_check::js::len16(s),
@@ -183,6 +216,44 @@ fn offense_problems(o: &Offense, theme: &[SourceCode], defs: &[&CheckDef]) -> Ve
         problems.push(format!("a {} offense ends before it starts", o.check));
     }
     problems
+}
+
+fn decode_base64(input: &str) -> Vec<u8> {
+    let mut out = Vec::with_capacity(input.len() * 3 / 4);
+    let mut buf = [0u8; 4];
+    let mut len = 0usize;
+    for b in input.bytes() {
+        if b.is_ascii_whitespace() {
+            continue;
+        }
+        if b == b'=' {
+            buf[len] = 64;
+            len += 1;
+        } else {
+            let val = match b {
+                b'A'..=b'Z' => b - b'A',
+                b'a'..=b'z' => b - b'a' + 26,
+                b'0'..=b'9' => b - b'0' + 52,
+                b'+' => 62,
+                b'/' => 63,
+                other => panic!("invalid base64 byte: {other}"),
+            };
+            buf[len] = val;
+            len += 1;
+        }
+        if len == 4 {
+            out.push((buf[0] << 2) | (buf[1] >> 4));
+            if buf[2] != 64 {
+                out.push((buf[1] << 4) | (buf[2] >> 2));
+            }
+            if buf[3] != 64 {
+                out.push((buf[2] << 6) | buf[3]);
+            }
+            len = 0;
+        }
+    }
+    assert_eq!(len, 0, "unpadded base64 input");
+    out
 }
 
 /// A file's content: a string, or parts to join, each a string or `{ repeat, times }`.
@@ -277,13 +348,37 @@ fn run_check_specs(dir: &Path) -> (usize, usize) {
             // A file at a URL is a remote file: the check only ever sees its size.
             let is_remote =
                 |file: &str| file.starts_with("http://") || file.starts_with("https://");
-            let (remote, files): (Map<String, Value>, Map<String, Value>) = case["files"]
-                .as_object()
-                .expect("a case needs files")
-                .iter()
-                .map(|(rel, text)| (rel.clone(), json!(spec_text(text))))
-                .partition(|(file, _)| is_remote(file));
-            let fs = MockFs::new(&files);
+            let mut remote = Map::new();
+            let mut files = Map::new();
+            let mut raw_bytes = HashMap::new();
+            let mut file_sizes = HashMap::new();
+            for (rel, val) in case["files"].as_object().expect("a case needs files") {
+                if is_remote(rel) {
+                    remote.insert(rel.clone(), json!(spec_text(val)));
+                } else if let Some(b64) = val
+                    .as_object()
+                    .and_then(|o| o.get("base64"))
+                    .and_then(Value::as_str)
+                {
+                    let bytes = decode_base64(b64);
+                    let lossy = String::from_utf8_lossy(&bytes).into_owned();
+                    let size = bytes.len() as u64;
+                    raw_bytes.insert(rel.clone(), bytes);
+                    file_sizes.insert(rel.clone(), size);
+                    files.insert(rel.clone(), json!(lossy));
+                } else if let Some(size) = val
+                    .as_object()
+                    .and_then(|o| o.get("size"))
+                    .and_then(Value::as_u64)
+                {
+                    file_sizes.insert(rel.clone(), size);
+                    files.insert(rel.clone(), json!(""));
+                } else {
+                    let text = spec_text(val);
+                    files.insert(rel.clone(), json!(text));
+                }
+            }
+            let fs = MockFs::with_metadata(&files, raw_bytes, file_sizes);
             let sources: Vec<(String, &str)> = files
                 .iter()
                 .map(|(rel, src)| (path::join(ROOT, &[rel]), src.as_str().unwrap()))

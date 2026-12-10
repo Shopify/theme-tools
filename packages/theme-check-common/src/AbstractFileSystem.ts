@@ -9,6 +9,11 @@ export interface AbstractFileSystem {
   stat(uri: string): Promise<FileStat>;
   readFile(uri: string): Promise<string>;
   readDirectory(uri: string): Promise<FileTuple[]>;
+  /**
+   * Optional raw byte read, preserving invalid UTF-8 bytes without lossy replacement.
+   * When omitted, callers that need raw bytes fall back to encoding `readFile`.
+   */
+  readBytes?(uri: string): Promise<Uint8Array>;
 }
 
 export enum FileType {

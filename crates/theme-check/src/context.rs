@@ -56,6 +56,9 @@ pub trait FileSystem: Sync {
     fn read_file(&self, uri: &str) -> Result<String, String>;
     fn stat(&self, uri: &str) -> Result<FileStat, String>;
     fn read_directory(&self, uri: &str) -> Result<Vec<(String, FileType)>, String>;
+    fn read_bytes(&self, uri: &str) -> Result<Vec<u8>, String> {
+        self.read_file(uri).map(String::into_bytes)
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

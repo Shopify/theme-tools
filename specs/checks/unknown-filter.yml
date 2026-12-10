@@ -53,3 +53,13 @@ cases:
         message: Unknown filter 'bar' used.
         start: [0, 9]
         highlight: "| bar"
+  - name: preserves a leading UTF-8 BOM in base64 fixtures when computing offense positions
+    docset: default
+    files:
+      file.liquid:
+        base64: 77u/e3sgImZvbyIgfCBiYXIgfX0=
+    offenses:
+      - file: file.liquid
+        message: Unknown filter 'bar' used.
+        start: [0, 10]
+        highlight: "| bar"
