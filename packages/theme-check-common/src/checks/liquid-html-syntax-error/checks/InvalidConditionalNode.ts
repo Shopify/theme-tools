@@ -16,7 +16,7 @@ interface ExpressionIssue {
 
 const TOKEN_PATTERNS = {
   logical: /^(and|or)$/,
-  comparison: /^(==|!=|>=|<=|>|<|contains)$/,
+  comparison: /^(==|!=|<>|>=|<=|>|<|contains)$/,
   invalid: /^[@#$&]$/,
   literal: /^(['"][^'"]*['"]|\d+(?:\.\d+)?|true|false|nil|empty|blank)$/,
 } as const;

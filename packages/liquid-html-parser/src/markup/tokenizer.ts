@@ -130,7 +130,7 @@ export function tokenizeMarkup(markup: string, startOffset = 0): MarkupToken[] {
     // Two-char operators
     if (next !== '') {
       const two = ch + next;
-      if (two === '==' || two === '!=') {
+      if (two === '==' || two === '!=' || two === '<>') {
         tokens.push({
           type: MarkupTokenType.Equality,
           value: two,

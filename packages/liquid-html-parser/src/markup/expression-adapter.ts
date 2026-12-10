@@ -17,6 +17,7 @@ export enum LogicalOperator {
 export enum EqualityOperator {
   Equal = '==',
   NotEqual = '!=',
+  NotEqualAlt = '<>',
 }
 
 export enum ComparisonOperator {
@@ -84,6 +85,8 @@ function toComparators(op: EqualityOperator | ComparisonOperator): Comparators {
       return Comparators.EQUAL;
     case EqualityOperator.NotEqual:
       return Comparators.NOT_EQUAL;
+    case EqualityOperator.NotEqualAlt:
+      return Comparators.NOT_EQUAL_ALT;
     case ComparisonOperator.LessThan:
       return Comparators.LESS_THAN;
     case ComparisonOperator.GreaterThan:

@@ -291,6 +291,84 @@ pub(crate) fn first_word(s: &str) -> &str {
     }
 }
 
+fn is_non_raw_tag_name(name: &str) -> bool {
+    matches!(
+        name,
+        "assign"
+            | "block"
+            | "break"
+            | "capture"
+            | "case"
+            | "content_for"
+            | "continue"
+            | "cycle"
+            | "decrement"
+            | "echo"
+            | "else"
+            | "elsif"
+            | "endblock"
+            | "endcapture"
+            | "endcase"
+            | "endcomment"
+            | "enddoc"
+            | "endfor"
+            | "endform"
+            | "endif"
+            | "endifchanged"
+            | "endjavascript"
+            | "endpaginate"
+            | "endpartial"
+            | "endraw"
+            | "endschema"
+            | "endstyle"
+            | "endstylesheet"
+            | "endtablerow"
+            | "endunless"
+            | "for"
+            | "form"
+            | "if"
+            | "ifchanged"
+            | "include"
+            | "increment"
+            | "layout"
+            | "liquid"
+            | "paginate"
+            | "partial"
+            | "render"
+            | "section"
+            | "sections"
+            | "tablerow"
+            | "unless"
+            | "when"
+    )
+}
+
+/// Extract the Liquid tag name matching Ruby Liquid's `TagName = /#|\w+/` when a known
+/// non-raw tag, branch keyword, or closing `end*` tag is followed immediately by ASCII
+/// non-word markup (e.g. `when'a'`, `render'x'`, `endunless}`).
+pub(crate) fn liquid_tag_name(s: &str) -> &str {
+    let t = js_trim_start(s);
+    let word = match js_find_space(t) {
+        Some(i) => &t[..i],
+        None => t,
+    };
+    if find_ascii(t, "{%").is_some() {
+        return word;
+    }
+    let bytes = word.as_bytes();
+    let mut id_len = 0;
+    while id_len < bytes.len() && (bytes[id_len].is_ascii_alphanumeric() || bytes[id_len] == b'_') {
+        id_len += 1;
+    }
+    if id_len > 0 && id_len < bytes.len() && bytes[id_len].is_ascii() {
+        let prefix = &word[..id_len];
+        if is_non_raw_tag_name(prefix) {
+            return prefix;
+        }
+    }
+    word
+}
+
 /// JS `toLowerCase() === lower` where `lower` is already lowercase.
 pub(crate) fn js_lower_eq(s: &str, lower: &str) -> bool {
     if s.is_ascii() {
@@ -361,5 +439,20 @@ mod tests {
             let plain = time(&"<a>b</a>".repeat(stray.len() / 8));
             assert!(time(&stray) < 20 * plain, "{}", &stray[..60]);
         }
+    }
+
+    #[test]
+    fn splits_non_raw_tag_names_like_ruby_full_token() {
+        assert_eq!(liquid_tag_name("render'card'"), "render");
+        assert_eq!(liquid_tag_name("when'alpha'"), "when");
+        assert_eq!(liquid_tag_name("endunless}"), "endunless");
+        assert_eq!(liquid_tag_name("endpartial}"), "endpartial");
+        assert_eq!(liquid_tag_name("assign=x=1"), "assign");
+
+        assert_eq!(liquid_tag_name("foo'bar'"), "foo'bar'");
+        assert_eq!(liquid_tag_name("raw'x'"), "raw'x'");
+        assert_eq!(liquid_tag_name("end█"), "end█");
+        assert_eq!(liquid_tag_name("if█"), "if█");
+        assert_eq!(liquid_tag_name("if{% foo %}"), "if{%");
     }
 }

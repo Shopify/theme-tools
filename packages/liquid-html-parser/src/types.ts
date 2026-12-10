@@ -102,6 +102,7 @@ export enum Comparators {
   LESS_THAN = '<',
   LESS_THAN_OR_EQUAL = '<=',
   NOT_EQUAL = '!=',
+  NOT_EQUAL_ALT = '<>',
 }
 
 export const HtmlNodeTypes = [

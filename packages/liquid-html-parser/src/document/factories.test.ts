@@ -3,6 +3,7 @@ import { tokenize, TokenType } from './tokenizer';
 import type { Token } from './tokenizer';
 import {
   envelopeFromTokens,
+  extractLiquidTagName,
   makeLiquidTagBaseCase,
   makeLiquidTagNamed,
   makeLiquidBranchUnnamed,
@@ -113,6 +114,24 @@ describe('Unit: document-factories', () => {
       expect(bsp.start).toBeGreaterThanOrEqual(OFFSET);
       expect(bsp.end).toBeGreaterThan(bsp.start);
       expect(source.slice(bsp.start, bsp.end)).toBe('{% render "snippet" %}');
+    });
+  });
+
+  describe('extractLiquidTagName', () => {
+    it('splits known non-raw tags, branch keywords, and end tags before ASCII non-word markup', () => {
+      expect(extractLiquidTagName("render'card'")).toBe('render');
+      expect(extractLiquidTagName("when'alpha'")).toBe('when');
+      expect(extractLiquidTagName('endunless}')).toBe('endunless');
+      expect(extractLiquidTagName('endpartial}')).toBe('endpartial');
+      expect(extractLiquidTagName('assign=x=1')).toBe('assign');
+    });
+
+    it('keeps unknown tags, raw opening tags, non-ASCII suffixes, and nested tag openers intact', () => {
+      expect(extractLiquidTagName("foo'bar'")).toBe("foo'bar'");
+      expect(extractLiquidTagName("raw'x'")).toBe("raw'x'");
+      expect(extractLiquidTagName('end█')).toBe('end█');
+      expect(extractLiquidTagName('if█')).toBe('if█');
+      expect(extractLiquidTagName('if{% foo %}')).toBe('if{%');
     });
   });
 

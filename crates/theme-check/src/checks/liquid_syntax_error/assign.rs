@@ -49,4 +49,5 @@ fn is_ruby_accepted_assign(m: &Scan) -> bool {
         || has_ruby_accepted_empty_first_filter_argument(m)
         || has_ruby_accepted_filter_argument_trailing_comma(m)
         || has_ruby_accepted_assign_lhs_extra_identifier(m)
+        || has_ruby_accepted_assign_leading_equals(m)
 }

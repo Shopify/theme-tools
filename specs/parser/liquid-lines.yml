@@ -2979,3 +2979,147 @@ cases:
                         blockEndPosition: { start: [2, 8], text: "" }
                         position: { start: [2, 8], text: "" }
                         children: []
+  - name: should split known non-raw tags and branch keywords without separating whitespace in liquid tag
+    source: |-
+      {% liquid
+        render'card'
+        case mode
+        when'alpha'
+          echo 'ok'
+        endcase
+      %}
+    parse: [html, liquid]
+    ast:
+      type: Document
+      name: "#document"
+      position:
+        start: [0, 0]
+        text: |-
+          {% liquid
+            render'card'
+            case mode
+            when'alpha'
+              echo 'ok'
+            endcase
+          %}
+      children:
+        - type: LiquidTag
+          name: liquid
+          whitespaceStart: ""
+          whitespaceEnd: ""
+          blockStartPosition:
+            start: [0, 0]
+            text: |-
+              {% liquid
+                render'card'
+                case mode
+                when'alpha'
+                  echo 'ok'
+                endcase
+              %}
+          markupPosition:
+            start: [0, 9]
+            text: |2
+
+                render'card'
+                case mode
+                when'alpha'
+                  echo 'ok'
+                endcase
+          position:
+            start: [0, 0]
+            text: |-
+              {% liquid
+                render'card'
+                case mode
+                when'alpha'
+                  echo 'ok'
+                endcase
+              %}
+          markup:
+            - type: LiquidTag
+              name: render
+              whitespaceStart: ""
+              whitespaceEnd: ""
+              blockStartPosition: { start: [1, 2], text: render'card' }
+              markupPosition: { start: [1, 8], text: "'card'" }
+              position: { start: [1, 2], text: render'card' }
+              markup:
+                type: RenderMarkup
+                variable: null
+                alias: null
+                position: { start: [1, 8], text: "'card'" }
+                snippet:
+                  type: String
+                  single: true
+                  value: card
+                  position: { start: [1, 8], text: "'card'" }
+                args: []
+            - type: LiquidTag
+              name: case
+              whitespaceStart: ""
+              whitespaceEnd: ""
+              delimiterWhitespaceStart: ""
+              delimiterWhitespaceEnd: ""
+              blockStartPosition: { start: [2, 2], text: case mode }
+              blockEndPosition: { start: [5, 2], text: endcase }
+              markupPosition: { start: [2, 7], text: mode }
+              position:
+                start: [2, 2]
+                text: |-
+                  case mode
+                    when'alpha'
+                      echo 'ok'
+                    endcase
+              markup:
+                type: VariableLookup
+                name: mode
+                position: { start: [2, 7], text: mode }
+                lookups: []
+                lookupModes: []
+              children:
+                - type: LiquidBranch
+                  name: null
+                  markup: ""
+                  whitespaceStart: ""
+                  whitespaceEnd: ""
+                  markupPosition: { start: [2, 11], text: "" }
+                  blockStartPosition: { start: [2, 11], text: "" }
+                  blockEndPosition: { start: [3, 2], text: "" }
+                  position:
+                    start: [2, 11]
+                    text: "\n  "
+                  children: []
+                - type: LiquidBranch
+                  name: when
+                  whitespaceStart: ""
+                  whitespaceEnd: ""
+                  markupPosition: { start: [3, 6], text: "'alpha'" }
+                  blockStartPosition: { start: [3, 2], text: when'alpha' }
+                  blockEndPosition: { start: [5, 2], text: "" }
+                  position:
+                    start: [3, 2]
+                    text: "when'alpha'\n    echo 'ok'\n  "
+                  markup:
+                    - type: String
+                      single: true
+                      value: alpha
+                      position: { start: [3, 6], text: "'alpha'" }
+                  children:
+                    - type: LiquidTag
+                      name: echo
+                      whitespaceStart: ""
+                      whitespaceEnd: ""
+                      blockStartPosition: { start: [4, 4], text: echo 'ok' }
+                      markupPosition: { start: [4, 9], text: "'ok'" }
+                      position: { start: [4, 4], text: echo 'ok' }
+                      markup:
+                        type: LiquidVariable
+                        rawSource: "'ok'"
+                        position: { start: [4, 9], text: "'ok'" }
+                        expression:
+                          type: String
+                          single: true
+                          value: ok
+                          position: { start: [4, 9], text: "'ok'" }
+                        filters: []

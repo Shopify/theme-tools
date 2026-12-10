@@ -7,6 +7,7 @@ import {
   makeLiquidBranchUnnamed,
   makeLiquidBranchNamed,
   envelopeFromTokens,
+  extractLiquidTagName,
 } from './factories';
 import type { LiquidTagEnvelope, LiquidOpenWhitespace, LiquidCloseWhitespace } from './factories';
 import { mergeAdjacentTextNodes, ChildFilterMode, filterChildren } from './tree-builder';
@@ -389,8 +390,7 @@ export function peekTagName(parser: ParserBase): string | null {
         )
     : '';
   const trimmed = inner.trimStart();
-  const firstWs = trimmed.search(/\s/);
-  return firstWs === -1 ? trimmed.trim() : trimmed.slice(0, firstWs);
+  return extractLiquidTagName(trimmed);
 }
 
 export function isBlockTerminator(parser: ParserBase): boolean {
