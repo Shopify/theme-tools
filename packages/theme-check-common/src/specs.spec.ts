@@ -15,6 +15,7 @@ import {
 } from './index';
 import * as path from './path';
 import { applyFix, applySuggestions, autofix, check } from './test';
+import { MockFileSystem } from './test/MockFileSystem';
 import { MockTheme } from './test/MockTheme';
 
 /**
@@ -32,7 +33,7 @@ interface Spec {
 interface Case {
   name: string;
   checks?: string[];
-  files: Record<string, Text>;
+  files: Record<string, FileValue>;
   docset?: string | Docset;
   config?: ChecksSettings;
   mode?: Mode;
@@ -40,6 +41,9 @@ interface Case {
   offenses?: SpecOffense[];
   autofix?: Record<string, string>;
 }
+
+/** A file's content: a string, parts to join, raw base64 bytes, or a size-only stub. */
+type FileValue = Text | { base64: string } | { size: number };
 
 interface SpecOffense {
   check?: string;
@@ -84,13 +88,29 @@ for (const specFile of readdirSync(specsDir).filter((f) => f.endsWith('.yml'))) 
       it(c.name, async () => {
         // A file at a URL is a remote file: the check only ever sees its size.
         const isRemote = (file: string) => /^https?:\/\//.test(file);
-        const entries = Object.entries(c.files).map(([file, text]) => [file, expand(text)]);
-        const files = Object.fromEntries(entries.filter(([file]) => !isRemote(file)));
-        const remoteSizes = new Map(
-          entries
-            .filter(([file]) => isRemote(file))
-            .map(([url, text]) => [url, Buffer.byteLength(text)]),
-        );
+        const rawBytes = new Map<string, Uint8Array>();
+        const fileSizes = new Map<string, number>();
+        const entries: [string, string][] = [];
+        const remoteSizes = new Map<string, number>();
+        for (const [file, value] of Object.entries(c.files)) {
+          if (isRemote(file)) {
+            const text = expand(value as Text);
+            remoteSizes.set(file, Buffer.byteLength(text));
+          } else if (isBase64Value(value)) {
+            const bytes = new Uint8Array(Buffer.from(value.base64, 'base64'));
+            const lossy = new TextDecoder('utf-8', { fatal: false, ignoreBOM: true }).decode(bytes);
+            rawBytes.set(file, bytes);
+            fileSizes.set(file, bytes.byteLength);
+            entries.push([file, lossy]);
+          } else if (isSizeValue(value)) {
+            fileSizes.set(file, value.size);
+            entries.push([file, '']);
+          } else {
+            const text = expand(value);
+            entries.push([file, text]);
+          }
+        }
+        const files = Object.fromEntries(entries);
         const defs = c.checks
           ? allChecks.filter((def) => c.checks!.includes(def.meta.code))
           : checkDefs;
@@ -120,6 +140,10 @@ for (const specFile of readdirSync(specsDir).filter((f) => f.endsWith('.yml'))) 
           };
         });
         const deps = {
+          fs: new MockFileSystem({ '.theme-check.yml': '', ...files }, rootUri, {
+            rawBytes,
+            fileSizes,
+          }),
           themeDocset: toDocset(c.docset),
           getReferences: async (uri: string) => references.filter((r) => r.target.uri === uri),
           getDependencies: async (uri: string) => references.filter((r) => r.source.uri === uri),
@@ -157,6 +181,26 @@ for (const specFile of readdirSync(specsDir).filter((f) => f.endsWith('.yml'))) 
 it('has a spec for every check', () => {
   expect(allChecks.map((def) => def.meta.code).filter((code) => !specced.has(code))).toEqual([]);
 });
+
+function isBase64Value(value: FileValue): value is { base64: string } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    'base64' in value &&
+    typeof value.base64 === 'string'
+  );
+}
+
+function isSizeValue(value: FileValue): value is { size: number } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    'size' in value &&
+    typeof value.size === 'number'
+  );
+}
 
 function expand(text: Text): string {
   if (typeof text === 'string') return text;

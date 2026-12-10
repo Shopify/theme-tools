@@ -67,5 +67,42 @@ describe('MockFileSystem', () => {
     it('throws an error for files that do not exist', async () => {
       expect(fs.stat('file:/does not exist')).rejects.toThrow();
     });
+
+    it('uses explicit rawBytes and fileSizes metadata when provided', async () => {
+      const raw = new Uint8Array([0x3c, 0x70, 0x3e, 0xff, 0xfe]);
+      const customFs = new MockFileSystem(
+        { 'snippets/bad.liquid': '', 'sections/huge.liquid': '' },
+        'file:///',
+        {
+          rawBytes: new Map([['snippets/bad.liquid', raw]]),
+          fileSizes: new Map([['sections/huge.liquid', 25_000_000]]),
+        },
+      );
+
+      expect(await customFs.stat('file:///snippets/bad.liquid')).toEqual({
+        type: FileType.File,
+        size: raw.byteLength,
+      });
+      expect(await customFs.stat('file:///sections/huge.liquid')).toEqual({
+        type: FileType.File,
+        size: 25_000_000,
+      });
+    });
+  });
+
+  describe('readBytes', () => {
+    it('encodes text files as UTF-8 when rawBytes is not supplied', async () => {
+      const bytes = await fs.readBytes('file:/layout/theme.liquid');
+      expect(bytes).toEqual(new TextEncoder().encode('theme.liquid content'));
+    });
+
+    it('preserves invalid UTF-8 bytes supplied via rawBytes', async () => {
+      const raw = new Uint8Array([0x3c, 0x70, 0x3e, 0xff, 0xfe]);
+      const customFs = new MockFileSystem({ 'snippets/bad.liquid': '' }, 'file:///', {
+        rawBytes: new Map([['snippets/bad.liquid', raw]]),
+      });
+
+      expect(await customFs.readBytes('file:///snippets/bad.liquid')).toEqual(raw);
+    });
   });
 });

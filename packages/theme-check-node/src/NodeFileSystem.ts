@@ -14,6 +14,10 @@ export const NodeFileSystem: AbstractFileSystem = {
     return fs.readFile(path.fsPath(uri), 'utf8');
   },
 
+  async readBytes(uri: string): Promise<Uint8Array> {
+    return fs.readFile(path.fsPath(uri));
+  },
+
   async readDirectory(uri: string): Promise<FileTuple[]> {
     // console.error('fs/readDirectory', uri);
     const files = await fs.readdir(path.fsPath(uri), { withFileTypes: true });
