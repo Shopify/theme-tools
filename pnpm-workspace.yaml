@@ -16,6 +16,7 @@ overrides:
   '@playwright/browser-chromium': 1.65.1
   playwright: 1.65.1
   playwright-core: 1.65.1
+  websocket-driver: 0.8.3
 
 allowBuilds:
   '@playwright/browser-chromium': true
