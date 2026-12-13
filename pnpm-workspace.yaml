@@ -13,6 +13,7 @@ packages:
 
 overrides:
   'path-to-regexp@8': 8.4.0
+  markdown-it: 14.3.3
   '@playwright/browser-chromium': 1.65.1
   playwright: 1.65.1
   playwright-core: 1.65.1
