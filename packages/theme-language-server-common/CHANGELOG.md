@@ -1,5 +1,15 @@
 # @shopify/theme-language-server-common
 
+## 3.1.1
+
+### Patch Changes
+
+- Treat `.liquid` and `.json` file extensions case-insensitively across theme discovery, parsing, schema validation, theme graph resolution, and checks in TypeScript and Rust.
+- Updated dependencies
+  - @shopify/liquid-html-parser@2.13.0
+  - @shopify/theme-check-common@4.2.0
+  - @shopify/theme-graph@0.3.11
+
 ## 3.1.0
 
 ### Minor Changes

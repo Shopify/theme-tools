@@ -1,5 +1,13 @@
 # @shopify/prettier-plugin-liquid
 
+## 1.11.9
+
+### Patch Changes
+
+- Patch bump because it depends on @shopify/liquid-html-parser
+- Updated dependencies
+  - @shopify/liquid-html-parser@2.13.0
+
 ## 1.11.8
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @shopify/theme-check-browser
 
+## 4.2.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @shopify/theme-check-common@4.2.0
+
 ## 4.1.0
 
 ### Patch Changes

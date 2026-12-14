@@ -1,5 +1,20 @@
 # @shopify/theme-check-node
 
+## 4.2.0
+
+### Minor Changes
+
+- Add raw byte reading (`readBytes` / `read_bytes`) to `AbstractFileSystem`, `NodeFileSystem`, `MockFileSystem`, and the Rust `FileSystem` traits, plus `MemoryFs::insert_bytes` and `MemoryFs::insert_size` and raw-byte/size-only file support in the check spec runner.
+
+### Patch Changes
+
+- Treat `.liquid` and `.json` file extensions case-insensitively across theme discovery, parsing, schema validation, theme graph resolution, and checks in TypeScript and Rust.
+- Updated dependencies
+  - @shopify/liquid-html-parser@2.13.0
+  - @shopify/theme-check-common@4.2.0
+  - @shopify/theme-graph@0.3.11
+  - @shopify/theme-check-docs-updater@4.2.0
+
 ## 4.1.0
 
 ### Minor Changes
