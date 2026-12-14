@@ -27,18 +27,15 @@ import { ThemeLiquidDocsManager } from '@shopify/theme-check-docs-updater';
 import { isLiquidHtmlNode } from '@shopify/liquid-html-parser';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { URI } from 'vscode-uri';
-import glob = require('glob');
 
 import { autofix } from './autofix';
+import { globPaths } from './file-utils';
 import { findConfigPath, loadConfig as resolveConfig } from './config';
 import { LoadConfigOptions } from './config/types';
 import { NodeFileSystem } from './NodeFileSystem';
 import { remoteFileSize } from './remote-file-size';
 import { fileURLToPath } from 'node:url';
-
-const asyncGlob = promisify(glob);
 
 export * from '@shopify/theme-check-common';
 export * from './config/types';
@@ -243,7 +240,7 @@ export async function getThemeAndConfig(
 const THEME_FILES_GLOB = '**/*.{[lL][iI][qQ][uU][iI][dD],[jJ][sS][oO][nN]}';
 
 export async function getTheme(config: Config): Promise<Theme> {
-  const paths = await asyncGlob(THEME_FILES_GLOB, {
+  const paths = await globPaths(THEME_FILES_GLOB, {
     cwd: fileURLToPath(config.rootUri),
     absolute: true,
   }).then((result) =>

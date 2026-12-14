@@ -1,7 +1,6 @@
 .vscode/
 .github/
 .DS_Store
-.eslintrc.js
 .projections.json
 .gitignore
 src/

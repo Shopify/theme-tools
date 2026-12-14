@@ -33,6 +33,20 @@ describe('Module: ThirdPartyChecks', () => {
       expect(modulePaths.length).to.be.greaterThan(0);
     });
 
+    it('returns sorted "/" paths and leaves out the Shopify packages', async () => {
+      await createMockNodeModule(tempDir, 'theme-check-zebra', mockNodeModuleCheck);
+      await createMockNodeModule(tempDir, '@acme/theme-check-extension', mockNodeModuleCheck);
+      await createMockNodeModule(tempDir, 'theme-check-alpha', mockNodeModuleCheck);
+      await createMockNodeModule(tempDir, '@shopify/theme-check-node', mockNodeModuleCheck);
+      const modulePaths = await findThirdPartyChecks(tempDir);
+      const root = tempDir.replace(/\\/g, '/');
+      expect(modulePaths.map((x) => x.replace(/\/$/, ''))).toEqual([
+        `${root}/node_modules/theme-check-alpha`,
+        `${root}/node_modules/theme-check-zebra`,
+        `${root}/node_modules/@acme/theme-check-extension`,
+      ]);
+    });
+
     it('does not find modules that do not match the naming convention', async () => {
       await createMockNodeModule(tempDir, '@acme/not-theme-check-extension', mockNodeModuleCheck);
       await createMockNodeModule(tempDir, 'not-theme-check-extension', mockNodeModuleCheck);
