@@ -11,6 +11,8 @@ permissions:
 jobs:
   publish-packages:
     runs-on: ubuntu-latest
+    # Holds the VS Code Marketplace and Open VSX tokens.
+    environment: vscode-marketplace
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
