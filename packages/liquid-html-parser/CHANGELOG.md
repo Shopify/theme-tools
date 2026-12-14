@@ -1,5 +1,16 @@
 # @shopify/liquid-html-parser
 
+## 2.13.0
+
+### Minor Changes
+
+- Add `parse_liquid_strict` to `liquid-parser`, treat `{% javascript %}` and `{% stylesheet %}` bodies as literal raw text by default across `@shopify/liquid-html-parser` and `liquid-parser` (matching `{% schema %}` and Ruby `Liquid::Raw`), and update `StaticStylesheetAndJavascriptTags` to parse their raw bodies on demand.
+
+### Patch Changes
+
+- Accept the `<>` not-equal comparison operator in Liquid conditions across the TypeScript and Rust parsers and `LiquidHTMLSyntaxError`.
+- Split known Liquid tag names at word boundaries when non-whitespace markup follows (such as `{% render'card' %}`, `{% when'alpha' %}`, and `{% endunless} %}`), and accept a leading `=` in `assign` tags in `LiquidSyntaxError` across TypeScript and Rust.
+
 ## 2.12.3
 
 ### Patch Changes

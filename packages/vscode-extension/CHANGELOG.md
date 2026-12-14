@@ -1,5 +1,23 @@
 ## theme-check-vscode
 
+## 3.12.2
+
+### Patch Changes
+
+- Patch bump because it depends on:
+   - @shopify/liquid-html-parser
+   - @shopify/theme-check-common
+   - @shopify/theme-language-server-browser
+   - @shopify/theme-language-server-common
+   - @shopify/theme-language-server-node
+- Updated dependencies
+  - @shopify/prettier-plugin-liquid@1.11.9
+  - @shopify/liquid-html-parser@2.13.0
+  - @shopify/theme-check-common@4.2.0
+  - @shopify/theme-language-server-common@3.1.1
+  - @shopify/theme-language-server-browser@3.1.1
+  - @shopify/theme-language-server-node@3.1.1
+
 ## 3.12.1
 
 ### Patch Changes

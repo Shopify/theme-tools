@@ -1,5 +1,12 @@
 # @shopify/theme-language-server-browser
 
+## 3.1.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @shopify/theme-language-server-common@3.1.1
+
 ## 3.1.0
 
 ### Patch Changes

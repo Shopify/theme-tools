@@ -1,5 +1,14 @@
 # @shopify/theme-language-server-node
 
+## 3.1.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @shopify/theme-check-node@4.2.0
+  - @shopify/theme-language-server-common@3.1.1
+  - @shopify/theme-check-docs-updater@4.2.0
+
 ## 3.1.0
 
 ### Patch Changes

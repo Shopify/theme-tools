@@ -1,5 +1,19 @@
 # theme-check-rs
 
+## 0.3.0
+
+### Minor Changes
+
+- Add `parse_liquid_strict` to `liquid-parser`, treat `{% javascript %}` and `{% stylesheet %}` bodies as literal raw text by default across `@shopify/liquid-html-parser` and `liquid-parser` (matching `{% schema %}` and Ruby `Liquid::Raw`), and update `StaticStylesheetAndJavascriptTags` to parse their raw bodies on demand.
+- Run `LiquidSyntaxError` on the strict Liquid-only AST so malformed HTML does not hide Liquid syntax errors or trigger false Liquid errors, and report unclosed blocks, unclosed delimiters, mismatched end tags, and unexpected branch tags.
+- Add raw byte reading (`readBytes` / `read_bytes`) to `AbstractFileSystem`, `NodeFileSystem`, `MockFileSystem`, and the Rust `FileSystem` traits, plus `MemoryFs::insert_bytes` and `MemoryFs::insert_size` and raw-byte/size-only file support in the check spec runner.
+
+### Patch Changes
+
+- Accept the `<>` not-equal comparison operator in Liquid conditions across the TypeScript and Rust parsers and `LiquidHTMLSyntaxError`.
+- Treat `.liquid` and `.json` file extensions case-insensitively across theme discovery, parsing, schema validation, theme graph resolution, and checks in TypeScript and Rust.
+- Split known Liquid tag names at word boundaries when non-whitespace markup follows (such as `{% render'card' %}`, `{% when'alpha' %}`, and `{% endunless} %}`), and accept a leading `=` in `assign` tags in `LiquidSyntaxError` across TypeScript and Rust.
+
 ## 0.2.0
 
 ### Minor Changes
