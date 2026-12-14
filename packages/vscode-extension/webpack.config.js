@@ -99,6 +99,9 @@ const desktopConfig = {
         },
         {
           from: prettierPath,
+          // copy-webpack-plugin matches globOptions.ignore against paths relative
+          // to the pattern's context, and prettier is outside this package.
+          context: prettierPath,
           to: 'prettier',
           globOptions: {
             ignore: ['**/esm/**'],

@@ -49,6 +49,37 @@ describe('Unit: getTheme', () => {
     expect(jsonFile.uri).to.equal(workspace.uri('locales/en.default.json').replace(/\\/g, '/'));
   });
 
+  it('finds nested files, sorted, under a root path with spaces and braces', async () => {
+    const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'theme-check-glob-'));
+    try {
+      const root = path.join(parent, 'my theme {a,b} [1]');
+      const files = [
+        'blocks/group/inner.liquid',
+        'locales/en.default.json',
+        'sections/header.liquid',
+        'snippets/deep/nested/card.liquid',
+        'templates/customers/account.json',
+      ];
+      for (const file of [...files, 'assets/theme.js', 'node_modules/pkg/ignored.liquid']) {
+        await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
+        await fs.writeFile(path.join(root, file), file.endsWith('.json') ? '{}' : '');
+      }
+
+      const rootUri = pathUtils.normalize(pathToFileURL(root).toString());
+      const theme = await getTheme({
+        context: 'theme',
+        checks: [],
+        rootUri,
+        settings: {},
+        ignore: ['node_modules/*'],
+      });
+
+      expect(theme.map((sc) => pathUtils.relative(sc.uri, rootUri))).toEqual(files);
+    } finally {
+      await fs.rm(parent, { recursive: true, force: true });
+    }
+  });
+
   it('does not load files from case-distinct sibling root directories', async () => {
     const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'theme-check-sibling-'));
     try {

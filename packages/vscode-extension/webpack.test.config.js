@@ -40,6 +40,13 @@ const browserTestConfig = {
     },
     rules: [
       {
+        // mocha's package.json sets "type": "module", so webpack would parse its UMD browser build as
+        // an ES module. The UMD wrapper then finds the test host's `module` and replaces this bundle's
+        // exports with the mocha instance, and the host runs mocha without our setup.
+        test: /[\\/]node_modules[\\/]mocha[\\/]mocha\.js$/,
+        type: 'javascript/auto',
+      },
+      {
         test: /\.ts$/,
         include: path.resolve(__dirname, 'test'),
         use: {
