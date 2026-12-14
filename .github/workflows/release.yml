@@ -120,11 +120,13 @@ jobs:
           PNPM_CONFIG_PROVENANCE: true
 
   # The extension is private to npm, so select-mode doesn't see it. Its version is compared with
-  # the Marketplace instead.
+  # the Marketplace instead. The vscode-marketplace environment holds the VS Code Marketplace and
+  # Open VSX tokens.
   publish-extension:
     needs: select-mode
     if: needs.select-mode.outputs.mode != 'version'
     runs-on: ubuntu-latest
+    environment: vscode-marketplace
     timeout-minutes: 30
 
     steps:
