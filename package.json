@@ -61,7 +61,7 @@
     "vscode-languageserver-protocol": "^3.17.3",
     "webpack": "^5.94.0",
     "webpack-cli": "^5.0.0",
-    "webpack-dev-server": "^5.2.6"
+    "webpack-dev-server": "^5.2.7"
   },
   "packageManager": "pnpm@11.28.11"
 }
