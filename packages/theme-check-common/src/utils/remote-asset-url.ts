@@ -10,7 +10,7 @@
 export function toRemoteAssetUrl(url: string): string | undefined {
   let parsed: URL;
   try {
-    // cross-fetch requests a protocol-relative URL over https.
+    // Normalize protocol-relative URLs to https before parsing.
     parsed = new URL(url.startsWith('//') ? `https:${url}` : url);
   } catch {
     return undefined;
