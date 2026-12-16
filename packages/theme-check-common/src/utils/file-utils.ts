@@ -1,6 +1,6 @@
 import { Context, SourceCodeType, Schema, RelativePath } from '../types';
-import { fetch } from 'cross-fetch';
 import * as path from '../path';
+import { headContentLength } from './head-request';
 import { toRemoteAssetUrl } from './remote-asset-url';
 
 const PATH_SEPARATOR = /[/\\]/;
@@ -68,8 +68,8 @@ export async function doesFileExceedThreshold<T extends SourceCodeType, S extend
 /** Options for `getFileSize`. */
 export interface GetFileSizeOptions {
   /**
-   * In Node, the `http.Agent` for the request, as node-fetch takes it: cross-fetch uses node-fetch
-   * in Node, and the platform's `fetch`, which has no such option, elsewhere.
+   * In Node, a factory returning the `http.Agent` or `https.Agent` for the request.
+   * In browser builds, providing an agent fails closed and returns 0 instead of ignoring it.
    */
   agent?: (url: { protocol: string | null }) => unknown;
 }
@@ -83,20 +83,7 @@ export interface GetFileSizeOptions {
 export async function getFileSize(url: string, options: GetFileSizeOptions = {}): Promise<number> {
   const target = toRemoteAssetUrl(url);
   if (target === undefined) return 0;
-  const init: RequestInit & GetFileSizeOptions = { ...options, method: 'HEAD', redirect: 'manual' };
-  try {
-    const response = await fetch(target, init);
-
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-
-    const fileSize = response.headers.get('Content-Length');
-    if (fileSize === null) return 0;
-    return parseFloat(fileSize);
-  } catch (error) {
-    return 0;
-  }
+  return headContentLength(target, options.agent);
 }
 
 /** A check asks for the size of a remote asset only at a URL that `toRemoteAssetUrl` allows. */

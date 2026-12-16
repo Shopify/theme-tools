@@ -1,9 +1,14 @@
 import { Mode } from '@shopify/theme-check-common';
 import envPaths from 'env-paths';
-import fetch from 'node-fetch';
 import fs from 'node:fs/promises';
+import http from 'node:http';
+import https from 'node:https';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { Logger, noop, tap } from './utils';
+
+const MAX_REDIRECTS = 20;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 const paths = envPaths('theme-liquid-docs');
 export const root = paths.cache;
@@ -71,10 +76,101 @@ export async function download(path: string, log: Logger) {
         throw error;
       });
   } else {
-    const res = await fetch(path);
-    if (!res.ok) throw new Error(`${res.status} ${res.statusText}: ${path}`);
-    return res.text();
+    return await downloadHttp(path);
   }
+}
+
+function decodeBodyStream(res: http.IncomingMessage): NodeJS.ReadableStream {
+  const encoding = res.headers['content-encoding']?.trim().toLowerCase();
+  if (encoding === 'gzip' || encoding === 'x-gzip') {
+    const gunzip = zlib.createGunzip();
+    res.on('error', (error) => gunzip.destroy(error));
+    return res.pipe(gunzip);
+  }
+  if (encoding === 'deflate') {
+    const inflate = zlib.createInflate();
+    res.on('error', (error) => inflate.destroy(error));
+    return res.pipe(inflate);
+  }
+  if (encoding === 'br') {
+    const brotli = zlib.createBrotliDecompress();
+    res.on('error', (error) => brotli.destroy(error));
+    return res.pipe(brotli);
+  }
+  return res;
+}
+
+/**
+ * Downloads `url` via Node's `node:http` / `node:https` modules so that callers'
+ * `http.globalAgent` / `https.globalAgent` proxy configuration (such as `global-agent`)
+ * continues to apply.
+ */
+function downloadHttp(url: string, redirectsRemaining = MAX_REDIRECTS): Promise<string> {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch (error) {
+    return Promise.reject(error);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return Promise.reject(new Error(`Unsupported protocol ${parsed.protocol}: ${url}`));
+  }
+
+  const transport = parsed.protocol === 'http:' ? http : https;
+
+  return new Promise((resolve, reject) => {
+    const req = transport.request(
+      parsed.href,
+      {
+        method: 'GET',
+        headers: {
+          Accept: '*/*',
+          'Accept-Encoding': 'gzip,deflate',
+        },
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        const location = res.headers.location;
+        if (REDIRECT_STATUSES.has(status) && location) {
+          res.resume();
+          if (redirectsRemaining <= 0) {
+            reject(new Error(`Too many redirects: ${url}`));
+            return;
+          }
+          try {
+            const nextUrl = new URL(location, parsed).href;
+            downloadHttp(nextUrl, redirectsRemaining - 1).then(resolve, reject);
+          } catch (error) {
+            reject(error);
+          }
+          return;
+        }
+
+        if (status < 200 || status >= 300) {
+          res.resume();
+          reject(new Error(`${status} ${res.statusMessage ?? ''}: ${url}`));
+          return;
+        }
+
+        res.on('close', () => {
+          if (!res.complete) {
+            reject(new Error(`Response closed prematurely: ${url}`));
+          }
+        });
+
+        const stream = decodeBodyStream(res);
+        const chunks: Buffer[] = [];
+        stream.on('data', (chunk) => {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        });
+        stream.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+        stream.on('error', reject);
+      },
+    );
+
+    req.on('error', reject);
+    req.end();
+  });
 }
 
 export function resourcePath(resource: Resource | 'latest', destination: string = root) {
