@@ -40,6 +40,10 @@ pub fn check_block_tag(node: &LiquidTag, cx: &mut Context) {
 
 /// `blockTagSyntaxError(node)`. `source` is the document source (TS `node.source`).
 pub fn block_tag_syntax_error(node: &LiquidTag, source: &str) -> Option<Problem> {
+    if let Some(problem) = multi_line_liquid_tag_problem(node, source) {
+        return Some(problem);
+    }
+
     let markup = match &node.markup {
         Markup::Node(n) => match n.as_ref() {
             Node::BlockMarkup(m) => m,

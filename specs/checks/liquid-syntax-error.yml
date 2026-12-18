@@ -1608,3 +1608,146 @@ cases:
         message: "Attempting to close LiquidTag 'if' before it was opened without a matching 'if'"
         start: [0, 50]
         highlight: "{% endif %"
+  - name: reports a multi-line app block tag inside a liquid block
+    files:
+      templates/product.liquid: |-
+        {% liquid
+          block 'shopify://apps/example/blocks/widget/00000000-0000-4000-8000-000000000000',
+            limit: 4
+          endblock
+        %}
+    offenses:
+      - file: templates/product.liquid
+        message: "Liquid syntax error: in 'block' - a tag inside {% liquid %} must be on one line. Put its arguments on one line, or move the tag out of {% liquid %}"
+        start: [1, 2]
+        highlight: |-
+          block 'shopify://apps/example/blocks/widget/00000000-0000-4000-8000-000000000000',
+              limit: 4
+  - name: reports a multi-line theme block tag inside a liquid block
+    checks: *block-checks
+    files:
+      templates/product.liquid: |-
+        {% liquid
+          block 'card',
+            heading: 'Hello',
+            count: 1,
+            tracking_id: 'id'
+          endblock
+        %}
+      blocks/card.liquid: *card
+    offenses:
+      - check: LiquidSyntaxError
+        file: templates/product.liquid
+        message: "Liquid syntax error: in 'block' - a tag inside {% liquid %} must be on one line. Put its arguments on one line, or move the tag out of {% liquid %}"
+        start: [1, 2]
+        highlight: |-
+          block 'card',
+              heading: 'Hello',
+              count: 1,
+              tracking_id: 'id'
+  - name: reports only the multi-line error across block checks for a multi-line block tag inside a liquid block
+    checks: *block-checks
+    files:
+      templates/product.liquid: |-
+        {% liquid
+          block 'card',
+            unknown: true
+          endblock
+        %}
+      blocks/card.liquid: *card
+    offenses:
+      - check: LiquidSyntaxError
+        file: templates/product.liquid
+        message: "Liquid syntax error: in 'block' - a tag inside {% liquid %} must be on one line. Put its arguments on one line, or move the tag out of {% liquid %}"
+        start: [1, 2]
+        highlight: |-
+          block 'card',
+              unknown: true
+  - name: reports a multi-line render tag inside a liquid block
+    files:
+      templates/product.liquid: |-
+        {% liquid
+          render 'card',
+            title: 'Sale'
+        %}
+    offenses:
+      - file: templates/product.liquid
+        message: "Liquid syntax error: in 'render' - a tag inside {% liquid %} must be on one line. Put its arguments on one line, or move the tag out of {% liquid %}"
+        start: [1, 2]
+        highlight: |-
+          render 'card',
+              title: 'Sale'
+  - name: reports a multi-line include tag inside a liquid block
+    files:
+      templates/product.liquid: |-
+        {% liquid
+          include 'card',
+            title: 'Sale'
+        %}
+    offenses:
+      - file: templates/product.liquid
+        message: "Liquid syntax error: in 'include' - a tag inside {% liquid %} must be on one line. Put its arguments on one line, or move the tag out of {% liquid %}"
+        start: [1, 2]
+        highlight: |-
+          include 'card',
+              title: 'Sale'
+  - name: reports the multi-line error before other block, render, or include syntax errors inside a liquid block
+    files:
+      templates/product.liquid: |-
+        {% liquid
+          block 'shopify://apps/example/blocks/widget/00000000-0000-4000-8000-000000000000',
+            heading: product.title
+          endblock
+          render 'card',
+            title: [0]
+          include 'card',
+            title: [0]
+        %}
+    offenses:
+      - file: templates/product.liquid
+        message: "Liquid syntax error: in 'block' - a tag inside {% liquid %} must be on one line. Put its arguments on one line, or move the tag out of {% liquid %}"
+        start: [1, 2]
+        highlight: |-
+          block 'shopify://apps/example/blocks/widget/00000000-0000-4000-8000-000000000000',
+              heading: product.title
+      - file: templates/product.liquid
+        message: "Liquid syntax error: in 'render' - a tag inside {% liquid %} must be on one line. Put its arguments on one line, or move the tag out of {% liquid %}"
+        start: [4, 2]
+        highlight: |-
+          render 'card',
+              title: [0]
+      - file: templates/product.liquid
+        message: "Liquid syntax error: in 'include' - a tag inside {% liquid %} must be on one line. Put its arguments on one line, or move the tag out of {% liquid %}"
+        start: [6, 2]
+        highlight: |-
+          include 'card',
+              title: [0]
+  - name: accepts single-line block, render, and include tags inside a liquid block
+    files:
+      templates/product.liquid: |-
+        {% liquid
+          block 'shopify://apps/example/blocks/widget/00000000-0000-4000-8000-000000000000', limit: 4
+          endblock
+          block 'card', heading: 'Hello'
+            echo 'body'
+          endblock
+          render 'card', title: 'Sale'
+          include 'card', title: 'Sale'
+        %}
+    offenses: []
+  - name: accepts multi-line block, render, and include tags outside a liquid block
+    files:
+      templates/product.liquid: |-
+        {% block 'shopify://apps/example/blocks/widget/00000000-0000-4000-8000-000000000000',
+          limit: 4 %}{% endblock %}
+        {%- block 'card',
+          heading: 'Hello' -%}{%- endblock -%}
+        {% render 'card',
+          title: 'Sale' %}
+        {%- render 'card',
+          title: 'Sale' -%}
+        {% include 'card',
+          title: 'Sale' %}
+        {%- include 'card',
+          title: 'Sale' -%}
+    offenses: []

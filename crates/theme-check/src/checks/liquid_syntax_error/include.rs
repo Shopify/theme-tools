@@ -6,6 +6,11 @@ use liquid_ast::Span;
 use liquid_ast::{LiquidTag, Markup, Node};
 
 pub fn check_include_tag(node: &LiquidTag, cx: &mut Context) {
+    if let Some(problem) = multi_line_liquid_tag_problem(node, cx.source()) {
+        cx.report(problem.message, Span::new(problem.start, problem.end));
+        return;
+    }
+
     let (start, end) = (node.span.start, node.span.end);
     let markup = match &node.markup {
         Markup::Node(n) => match n.as_ref() {

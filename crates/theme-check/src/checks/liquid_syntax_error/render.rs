@@ -9,6 +9,11 @@ const SYNTAX_ERROR: &str = "Syntax error in 'render' tag";
 const BARE_ARRAY_ACCESS: &str = "Bare bracket access is not allowed in strict2 mode";
 
 pub fn check_render_tag(node: &LiquidTag, cx: &mut Context) {
+    if let Some(problem) = multi_line_liquid_tag_problem(node, cx.source()) {
+        cx.report(problem.message, Span::new(problem.start, problem.end));
+        return;
+    }
+
     let (start, end) = (node.span.start, node.span.end);
     let markup = match &node.markup {
         Markup::Node(n) => match n.as_ref() {

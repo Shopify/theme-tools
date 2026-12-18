@@ -15,6 +15,7 @@ import {
   type Token,
 } from '@shopify/liquid-html-parser';
 import { findLastIndex } from '../../utils';
+import type { Problem, SourceCodeType } from '../../types';
 
 /**
  * Resolves an error's location to a +[startIndex, endIndex]+ tuple.
@@ -1010,3 +1011,22 @@ interface InlineCommentLine {
 type InlineCommentLineEvent =
   | { type: 'token'; start: number; end: number }
   | { type: 'uncovered'; value: string; start: number; end: number };
+
+/**
+ * The problem of a tag inside a +{% liquid %}+ tag whose opening statement spans
+ * more than one line, or undefined. Ruby Liquid splits that tag's body on +\n+ and
+ * reads each line as one tag, so the template does not render. Only a tag outside
+ * +{% liquid %}+ opens with +{%+.
+ */
+export function multiLineLiquidTagProblem(
+  node: LiquidTag,
+): Problem<SourceCodeType.LiquidHtml> | undefined {
+  const { start, end } = node.blockStartPosition ?? node.position;
+  const statement = node.source.slice(start, end);
+  if (statement.startsWith('{%') || !statement.includes('\n')) return undefined;
+  return {
+    message: `Liquid syntax error: in '${node.name}' - a tag inside {% liquid %} must be on one line. Put its arguments on one line, or move the tag out of {% liquid %}`,
+    startIndex: start,
+    endIndex: end,
+  };
+}
