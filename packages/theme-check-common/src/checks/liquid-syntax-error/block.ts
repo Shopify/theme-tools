@@ -11,6 +11,7 @@ import {
   hasBareArrayAccess,
   hasSkippedCharacters,
   liquidLineTagLocation,
+  multiLineLiquidTagProblem,
   rawMarkup,
   resolveErrorLocation,
 } from './utils';
@@ -36,6 +37,9 @@ export function checkBlockTag(node: LiquidTag, context: Context): void {
 export function blockTagSyntaxError(
   node: LiquidTag,
 ): Problem<SourceCodeType.LiquidHtml> | undefined {
+  const multiLine = multiLineLiquidTagProblem(node);
+  if (multiLine) return multiLine;
+
   if (typeof node.markup === 'string') return syntaxProblem(node.position, SYNTAX_ERROR);
 
   const markup = node.markup as BlockMarkup;

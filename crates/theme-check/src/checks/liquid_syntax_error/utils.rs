@@ -4,7 +4,8 @@
 //! tokenized once however many helpers look at it. `hasSingleIdMarkup` and
 //! `hasRubyAcceptedWhitespaceSeparatedQuotePrefix` are only used by specs and aren't ported.
 
-use liquid_ast::{LiquidVariable, Node, Span};
+use super::block::Problem;
+use liquid_ast::{LiquidTag, LiquidVariable, Node, Span};
 use liquid_parser::{
     tokenize, tokenize_markup, MarkupParser, MarkupToken, MarkupTokenType as T, ParseError, Token,
     TokenType,
@@ -565,6 +566,27 @@ pub fn has_skipped_prefix_characters(source: &str, from: usize, to: usize) -> bo
 /// `hasUnclosedQuotedString(markup)`
 pub fn has_unclosed_quoted_string(m: &Scan) -> bool {
     m.uncovered(false).any(is_quote)
+}
+
+/// `multiLineLiquidTagProblem(node)`: a tag inside `{% liquid %}` whose opening statement spans
+/// more than one line. Ruby Liquid splits that tag's body on `\n` and reads each line as one tag,
+/// so the template does not render. Only a tag outside `{% liquid %}` opens with `{%`.
+pub fn multi_line_liquid_tag_problem(node: &LiquidTag, source: &str) -> Option<Problem> {
+    let span = node.start_tag;
+    let statement = source.get(span.start..span.end)?;
+    if statement.starts_with("{%") || !statement.contains('\n') {
+        return None;
+    }
+    Some(Problem {
+        message: format!(
+            "Liquid syntax error: in '{}' - a tag inside {{% liquid %}} must be on one line. Put its arguments on one line, or move the tag out of {{% liquid %}}",
+            node.name
+        )
+        .into(),
+        start: span.start,
+        end: span.end,
+        fix: None,
+    })
 }
 
 fn parses_complete_value_expression(tokens: &[MarkupToken], source: &str) -> bool {

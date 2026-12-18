@@ -5,10 +5,17 @@ import {
   hasBareArrayAccess,
   hasRubyAcceptedIncludeMarkup,
   hasSkippedCharacters,
+  multiLineLiquidTagProblem,
   rawMarkup,
 } from './utils';
 
 export function checkIncludeTag(node: LiquidTag, context: Context): void {
+  const multiLine = multiLineLiquidTagProblem(node);
+  if (multiLine) {
+    context.report(multiLine);
+    return;
+  }
+
   if (typeof node.markup === 'string') {
     if (hasRubyAcceptedIncludeMarkup(node.markup)) return;
 

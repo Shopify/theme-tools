@@ -5,6 +5,7 @@ import {
   hasSkippedPrefixCharacters,
   hasBareArrayAccess,
   hasUnclosedQuotedString,
+  multiLineLiquidTagProblem,
   rawMarkup,
 } from './utils';
 
@@ -12,6 +13,12 @@ const SYNTAX_ERROR = `Syntax error in 'render' tag`;
 const BARE_ARRAY_ACCESS = 'Bare bracket access is not allowed in strict2 mode';
 
 export function checkRenderTag(node: LiquidTag, context: Context): void {
+  const multiLine = multiLineLiquidTagProblem(node);
+  if (multiLine) {
+    context.report(multiLine);
+    return;
+  }
+
   if (typeof node.markup === 'string') {
     report(node, context, SYNTAX_ERROR);
     return;
