@@ -8,6 +8,7 @@ import { AssetSizeCSS } from './asset-size-css';
 import { AssetSizeJavaScript } from './asset-size-javascript';
 import { BlockIdUsage } from './block-id-usage';
 import { CdnPreconnect } from './cdn-preconnect';
+import { ContentForBlocksOncePerFile } from './content-for-blocks-once-per-file';
 import { ContentForHeaderModification } from './content-for-header-modification';
 import { DeprecateBgsizes } from './deprecate-bgsizes';
 import { DeprecateLazysizes } from './deprecate-lazysizes';
@@ -104,6 +105,7 @@ export const allChecks: (LiquidCheckDefinition | JSONCheckDefinition)[] = [
   AssetSizeJavaScript,
   BlockIdUsage,
   CdnPreconnect,
+  ContentForBlocksOncePerFile,
   ContentForHeaderModification,
   DeprecateBgsizes,
   DeprecateLazysizes,

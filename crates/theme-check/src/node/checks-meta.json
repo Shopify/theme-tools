@@ -141,6 +141,19 @@
     "targets": []
   },
   {
+    "code": "ContentForBlocksOncePerFile",
+    "name": "Prevent duplicate dynamic block tags",
+    "docs": {
+      "description": "Use only one {% content_for 'blocks' %} tag per file, even across conditional branches.",
+      "recommended": true,
+      "url": "https://shopify.dev/docs/storefronts/themes/tools/theme-check/checks/content-for-blocks-once-per-file"
+    },
+    "type": "LiquidHtml",
+    "severity": 0,
+    "schema": {},
+    "targets": []
+  },
+  {
     "code": "ContentForHeaderModification",
     "name": "Do not depend on the content of content_for_header",
     "docs": {
