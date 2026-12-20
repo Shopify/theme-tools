@@ -15,6 +15,9 @@ BlockIdUsage:
 CdnPreconnect:
   enabled: true
   severity: 0
+ContentForBlocksOncePerFile:
+  enabled: true
+  severity: 0
 ContentForHeaderModification:
   enabled: true
   severity: 0

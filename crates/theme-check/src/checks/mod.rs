@@ -17,6 +17,7 @@ mod block_content_usage;
 mod block_id_usage;
 mod block_tag_syntax;
 mod cdn_preconnect;
+mod content_for_blocks_once_per_file;
 mod content_for_header_modification;
 mod deprecate_bgsizes;
 mod deprecate_lazysizes;
@@ -108,6 +109,7 @@ pub static ALL_CHECKS: &[&CheckDef] = &[
     &asset_size::ASSET_SIZE_JAVASCRIPT,
     &block_id_usage::BLOCK_ID_USAGE,
     &cdn_preconnect::CDN_PRECONNECT,
+    &content_for_blocks_once_per_file::CONTENT_FOR_BLOCKS_ONCE_PER_FILE,
     &content_for_header_modification::CONTENT_FOR_HEADER_MODIFICATION,
     &deprecate_bgsizes::DEPRECATE_BGSIZES,
     &deprecate_lazysizes::DEPRECATE_LAZYSIZES,

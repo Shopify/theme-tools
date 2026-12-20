@@ -1,0 +1,89 @@
+check: ContentForBlocksOncePerFile
+severity: error
+cases:
+  - name: reports every plural tag after the first across conditional branches
+    files:
+      sections/example.liquid: |-
+        {% if request.design_mode %}
+          {% content_for 'blocks' %}
+        {% elsif customer %}
+          {% content_for "blocks" %}
+        {% else %}
+          {%-content_for'blocks'-%}
+        {% endif %}
+    offenses:
+      - file: sections/example.liquid
+        message: "Use only one {% content_for 'blocks' %} tag per file, even across conditional branches."
+        start: [3, 2]
+        highlight: '{% content_for "blocks" %}'
+      - file: sections/example.liquid
+        message: "Use only one {% content_for 'blocks' %} tag per file, even across conditional branches."
+        start: [5, 2]
+        highlight: "{%-content_for'blocks'-%}"
+  - name: reports a duplicate inside a liquid tag in a theme block
+    files:
+      blocks/example.liquid: |-
+        {% content_for 'blocks' %}
+        {% liquid
+          content_for 'blocks'
+        %}
+    offenses:
+      - file: blocks/example.liquid
+        message: "Use only one {% content_for 'blocks' %} tag per file, even across conditional branches."
+        start: [2, 2]
+        highlight: "content_for 'blocks'"
+  - name: detects duplicates when HTML tags are split across Liquid branches
+    files:
+      sections/example.liquid: |-
+        {% if request.design_mode %}
+          <div class="editor">{% content_for 'blocks' %}
+        {% else %}
+          <div>{% content_for 'blocks' %}
+        {% endif %}
+        </div>
+    offenses:
+      - file: sections/example.liquid
+        message: "Use only one {% content_for 'blocks' %} tag per file, even across conditional branches."
+        start: [3, 7]
+        highlight: "{% content_for 'blocks' %}"
+  - name: allows one plural tag per file alongside static variants and inert mentions
+    files:
+      sections/example.liquid: |-
+        {% comment %}{% content_for 'blocks' %}{% endcomment %}
+        {% raw %}{% content_for 'blocks' %}{% endraw %}
+        {% doc %}{% content_for 'blocks' %}{% enddoc %}
+        {% schema %}{"name":"Example","blocks":[{"type":"@theme"}],"info":"{% content_for 'blocks' %}"}{% endschema %}
+        {% javascript %}// {% content_for 'blocks' %}{% endjavascript %}
+        {% stylesheet %}/* {% content_for 'blocks' %} */{% endstylesheet %}
+        {% liquid
+          # content_for 'blocks'
+          content_for 'block', type: 'menu', id: 'menu'
+          content_for 'block', type: 'menu', id: 'menu', variant: 'mobile'
+          content_for 'block', type: 'menu', id: 'menu', variant: 'navigation_bar'
+          content_for 'blocks'
+        %}
+      blocks/example.liquid: |-
+        {% content_for 'blocks' %}
+  - name: leaves invalid Liquid to syntax checks
+    files:
+      sections/example.liquid: |-
+        {% if request.design_mode %}
+          {% content_for 'blocks' %}
+          {% content_for 'blocks' %}
+  - name: only checks sections and theme blocks
+    files:
+      snippets/example.liquid: |-
+        {% content_for 'blocks' %}
+        {% content_for 'blocks' %}
+      fixtures/mock-sections/example.liquid: |-
+        {% content_for 'blocks' %}
+        {% content_for 'blocks' %}
+      fixtures/blocks/example.liquid: |-
+        {% content_for 'blocks' %}
+        {% content_for 'blocks' %}
+  - name: ignores theme app extension blocks
+    mode: app
+    files:
+      blocks/example.liquid: |-
+        {% content_for 'blocks' %}
+        {% content_for 'blocks' %}
