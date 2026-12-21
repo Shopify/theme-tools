@@ -1,7 +1,9 @@
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, it, expect, afterEach, beforeEach, assert, vi } from 'vitest';
 import { loadConfig } from './load-config';
+import { loadConfigDescription } from './load-config-description';
 import {
   allChecks,
   CheckDefinition,
@@ -18,6 +20,8 @@ import {
   removeTmpFolder,
 } from '../test/test-helpers';
 import { thisNodeModuleRoot } from './installation-location';
+import * as thirdPartyChecks from './load-third-party-checks';
+import { CustomCheckAuthorizationRequest } from './types';
 import { URI } from 'vscode-uri';
 import * as resolveModule from './resolve';
 
@@ -29,6 +33,8 @@ describe('Unit: loadConfig', () => {
   });
 
   afterEach(async () => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
     await removeTmpFolder(tempDir);
   });
 
@@ -150,23 +156,152 @@ describe('Unit: loadConfig', () => {
 
   it('does not automatically load a community-provided extensions that does not match the naming convention', async () => {
     const configPath = path.resolve(__dirname, 'fixtures/node-module-rec.yml');
-    await createMockNodeModule(thisNodeModuleRoot(), 'not-conventional', mockNodeModuleCheck);
-    const config = await loadConfig(configPath, tempDir);
-    const nodeModuleCheck = config.checks.find((check) => check.meta.code === 'NodeModuleCheck');
-    expect(nodeModuleCheck).not.to.exist;
+    const globalNodeModuleRoot = thisNodeModuleRoot();
+    assert(globalNodeModuleRoot);
+    const modulePath = await createMockNodeModule(
+      globalNodeModuleRoot,
+      'not-conventional',
+      mockNodeModuleCheck,
+    );
+    try {
+      const config = await loadConfig(configPath, tempDir);
+      const nodeModuleCheck = config.checks.find((check) => check.meta.code === 'NodeModuleCheck');
+      expect(nodeModuleCheck).not.to.exist;
+    } finally {
+      await fs.rm(modulePath, { recursive: true, force: true });
+    }
   });
 
   it('loads a community-provided extension that is sibling to the installation of this node module (e.g. global install)', async () => {
     const configPath = path.resolve(__dirname, 'fixtures/node-module-rec.yml');
+    const globalNodeModuleRoot = thisNodeModuleRoot();
+    assert(globalNodeModuleRoot);
     const globalModulePath = await createMockNodeModule(
-      thisNodeModuleRoot(),
+      globalNodeModuleRoot,
       'theme-check-global-extension',
       mockNodeModuleCheck,
     );
-    const config = await loadConfig(configPath, tempDir, { authorizeCustomChecks: () => true });
-    await fs.rm(globalModulePath, { recursive: true });
-    const nodeModuleCheck = config.checks.find((check) => check.meta.code === 'NodeModuleCheck');
-    expect(nodeModuleCheck).to.exist;
+    try {
+      const config = await loadConfig(configPath, tempDir, { authorizeCustomChecks: () => true });
+      const nodeModuleCheck = config.checks.find((check) => check.meta.code === 'NodeModuleCheck');
+      expect(nodeModuleCheck).to.exist;
+    } finally {
+      await fs.rm(globalModulePath, { recursive: true, force: true });
+    }
+  });
+
+  describe('when WEBPACK_MODE is set', () => {
+    let fakeTmpDir: string;
+
+    beforeEach(async () => {
+      fakeTmpDir = await makeTmpFolder();
+      await createMockNodeModule(fakeTmpDir, 'theme-check-tmp-extension', mockNodeModuleCheck);
+      vi.spyOn(os, 'tmpdir').mockReturnValue(fakeTmpDir);
+      vi.stubEnv('WEBPACK_MODE', 'true');
+    });
+
+    afterEach(async () => {
+      vi.unstubAllEnvs();
+      vi.restoreAllMocks();
+      await removeTmpFolder(fakeTmpDir);
+    });
+
+    it('does not discover or authorize packages in os.tmpdir() via loadConfig', async () => {
+      const configPath = await createMockConfigFile(
+        tempDir,
+        `
+extends: []
+NodeModuleCheck:
+  enabled: true
+        `,
+      );
+      const findSpy = vi.spyOn(thirdPartyChecks, 'findThirdPartyChecks');
+      const authorizeCustomChecks = vi.fn(() => true);
+      const onDiagnostic = vi.fn();
+      const config = await loadConfig(configPath, tempDir, {
+        authorizeCustomChecks,
+        onDiagnostic,
+      });
+      expect(findSpy).toHaveBeenCalledExactlyOnceWith(tempDir);
+      expect(authorizeCustomChecks).not.toHaveBeenCalled();
+      expect(onDiagnostic).not.toHaveBeenCalled();
+      const nodeModuleCheck = config.checks.find((check) => check.meta.code === 'NodeModuleCheck');
+      expect(nodeModuleCheck).not.to.exist;
+    });
+
+    it('does not discover or authorize packages in os.tmpdir() via loadConfigDescription', async () => {
+      const findSpy = vi.spyOn(thirdPartyChecks, 'findThirdPartyChecks');
+      const authorizeCustomChecks = vi.fn(() => true);
+      const onDiagnostic = vi.fn();
+      const config = await loadConfigDescription(
+        {
+          extends: [],
+          ignore: [],
+          require: [],
+          context: 'theme',
+          checkSettings: {
+            NodeModuleCheck: { enabled: true },
+          },
+        },
+        tempDir,
+        { authorizeCustomChecks, onDiagnostic },
+      );
+      expect(findSpy).toHaveBeenCalledExactlyOnceWith(tempDir);
+      expect(authorizeCustomChecks).not.toHaveBeenCalled();
+      expect(onDiagnostic).not.toHaveBeenCalled();
+      const nodeModuleCheck = config.checks.find((check) => check.meta.code === 'NodeModuleCheck');
+      expect(nodeModuleCheck).not.to.exist;
+    });
+
+    it('still discovers workspace custom checks and gates them on authorizeCustomChecks', async () => {
+      const workspaceModulePath = await createMockNodeModule(
+        tempDir,
+        'theme-check-workspace-extension',
+        mockNodeModuleCheck,
+      );
+      const expectedPath = workspaceModulePath.replace(/\\/g, '/');
+      const configPath = await createMockConfigFile(
+        tempDir,
+        `
+extends: []
+NodeModuleCheck:
+  enabled: true
+        `,
+      );
+      const denied = vi.fn((_request: CustomCheckAuthorizationRequest) => false);
+      const deniedConfig = await loadConfig(configPath, tempDir, {
+        authorizeCustomChecks: denied,
+        onDiagnostic: () => {},
+      });
+      expect(denied).toHaveBeenCalledOnce();
+      const deniedRequest = denied.mock.calls[0]?.[0];
+      assert(deniedRequest);
+      expect(deniedRequest.root).toBe(tempDir);
+      expect(
+        deniedRequest.candidates.map((c) => ({
+          source: c.source,
+          path: c.path.replace(/\/$/, ''),
+        })),
+      ).toEqual([{ source: 'discovery', path: expectedPath }]);
+      expect(deniedConfig.checks.find((check) => check.meta.code === 'NodeModuleCheck')).not.to
+        .exist;
+
+      const approved = vi.fn((_request: CustomCheckAuthorizationRequest) => true);
+      const approvedConfig = await loadConfig(configPath, tempDir, {
+        authorizeCustomChecks: approved,
+      });
+      expect(approved).toHaveBeenCalledOnce();
+      const approvedRequest = approved.mock.calls[0]?.[0];
+      assert(approvedRequest);
+      expect(approvedRequest.root).toBe(tempDir);
+      expect(
+        approvedRequest.candidates.map((c) => ({
+          source: c.source,
+          path: c.path.replace(/\/$/, ''),
+        })),
+      ).toEqual([{ source: 'discovery', path: expectedPath }]);
+      expect(approvedConfig.checks.find((check) => check.meta.code === 'NodeModuleCheck')).to.exist;
+    });
   });
 
   it('loads a community-provided extension by automatic node_module discovery (unscoped)', async () => {

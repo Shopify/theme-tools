@@ -32,8 +32,9 @@ export async function loadConfigDescription(
   options: LoadConfigOptions = {},
 ): Promise<Config> {
   const nodeModuleRoot = await findNodeModuleRoot(root);
+  const globalNodeModuleRoot = thisNodeModuleRoot();
   const thirdPartyChecksPaths = await Promise.all([
-    findThirdPartyChecks(thisNodeModuleRoot()), // global checks
+    globalNodeModuleRoot ? findThirdPartyChecks(globalNodeModuleRoot) : [], // global checks
     findThirdPartyChecks(nodeModuleRoot),
   ]).then(flatten);
   const candidates: CustomCheckCandidate[] = [
