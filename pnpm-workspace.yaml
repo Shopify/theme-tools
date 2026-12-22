@@ -22,6 +22,8 @@ overrides:
   linkify-it: 5.0.2
   'mocha>glob': ^14.0.6
   uuid: 11.1.1
+  'renderkid>css-select': ^7.0.0
+  'renderkid>htmlparser2': ^12.0.0
 
 allowBuilds:
   '@playwright/browser-chromium': true
