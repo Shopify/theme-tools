@@ -154,7 +154,7 @@ pub fn apply_fix_to_string(source: &str, fixes: &[TextEdit]) -> Result<String, S
 /// JSON corrector that throws rejects the whole TS call; that ends the list with `("*", Err)`,
 /// as the spec recorder writes it.
 pub fn autofix(
-    theme: &[SourceCode],
+    theme: &[&SourceCode],
     offenses: &[Offense],
 ) -> Vec<(String, Result<String, String>)> {
     let mut by_uri: HashMap<&str, Vec<&Fix>> = HashMap::new();
@@ -601,7 +601,7 @@ mod tests {
             offense("file:///a.liquid", Fix::replace(1, 2, "X")),
             offense("file:///c.json", Fix::json_add("a", Value::Null)),
         ];
-        let out = autofix(&theme, &offenses);
+        let out = autofix(&theme.each_ref(), &offenses);
         let uris: Vec<&str> = out.iter().map(|(u, _)| u.as_str()).collect();
         assert_eq!(uris, ["file:///a.liquid", "file:///b.liquid", "*"]);
         assert_eq!(out[0].1, Ok("aXc".into()));

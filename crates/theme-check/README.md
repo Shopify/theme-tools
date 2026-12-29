@@ -53,6 +53,12 @@ theme-liquid-docs. Checks of your own walk the AST, as in the
 `checker.cancelable(&|| stop.load(Relaxed)).run(&fs, "/theme")` stops between files once the
 closure returns true, with an error whose `is_cancelled()` is true.
 
+`Checker::new().cache(bytes)` keeps the parse and the JSON validation of each file between runs,
+up to `bytes` bytes of the text that they were made from. A run still reads every file, and it
+reuses the work of each file whose path and text didn't change, so a theme is checked again
+faster after a few of its files change. The parse of a file takes about 10 to 40 times as much
+memory as its text. Without `cache`, a checker keeps nothing.
+
 ## The CLI
 
 In this repository:

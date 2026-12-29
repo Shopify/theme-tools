@@ -4,6 +4,7 @@
 
 pub mod config;
 
+use crate::cache::Cache;
 use crate::checks::ALL_CHECKS;
 use crate::context::{CheckDef, Config, Deps, FileSystem, Mode, Offense};
 use crate::context::{Providers, SourceKind};
@@ -20,6 +21,7 @@ use serde_json::{json, Map, Value};
 use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::fmt;
+use std::sync::Arc;
 
 /// A thrown JS error. Displays as Node prints an uncaught one, minus the stack.
 #[derive(Clone, Debug, PartialEq)]
@@ -293,15 +295,16 @@ pub(crate) fn run<R>(
     root: &str,
     config_path: Option<&str>,
     log: Logger,
-    after: impl FnOnce(&[SourceCode], &[Offense]) -> R,
+    after: impl FnOnce(&[&SourceCode], &[Offense]) -> R,
 ) -> Result<(ThemeCheckRun, R), JsError> {
     let config = load_config(config_path, root)?;
     let core = core_config(&config.checks, config.settings.clone(), &config.ignore);
     let files = get_theme(&config, &core)?;
-    let theme: Vec<SourceCode> = files
+    let parsed: Vec<SourceCode> = files
         .iter()
         .map(|(uri, source)| to_source_code(uri, source))
         .collect();
+    let theme: Vec<&SourceCode> = parsed.iter().collect();
 
     let docs = ThemeLiquidDocsManager::new(log);
     let mode = if config.context == "app" {
@@ -319,6 +322,7 @@ pub(crate) fn run<R>(
         &Uris(&Disk),
         docs.docset(),
         schemas,
+        None,
         0,
         &|| false,
     )
@@ -337,16 +341,18 @@ pub(crate) fn run<R>(
 
 /// The rest of `themeCheckRun`: core `check(theme, config, dependencies)` with theme-check-node's
 /// dependencies, on `threads` threads as in [`crate::runner::check`]. `root_uri` is the config's.
-/// `None` if `cancelled` returned true before the graph or a file.
+/// The validators reuse the validations of `kept`, which were made with `schemas`. `None` if
+/// `cancelled` returned true before the graph or a file.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn check_theme(
     core: &Config,
-    theme: &[SourceCode],
+    theme: &[&SourceCode],
     root_uri: &str,
     mode: Mode,
     fs: &dyn FileSystem,
     docset: &ThemeDocset,
     schemas: &[Schema],
+    kept: Option<&Arc<Cache>>,
     threads: usize,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Option<Vec<Offense>> {
@@ -363,8 +369,12 @@ pub(crate) fn check_theme(
             theme_schemas: true,
         },
     );
-    deps.schema_validator = Some(JsonValidator::new(schemas));
-    deps.json_validator = Some(JsonValidator::new(schemas));
+    let validator = || match kept {
+        Some(kept) => JsonValidator::keeping(schemas, Arc::clone(kept)),
+        None => JsonValidator::new(schemas),
+    };
+    deps.schema_validator = Some(validator());
+    deps.json_validator = Some(validator());
     deps.doc_definition_keys = Some(
         theme
             .iter()

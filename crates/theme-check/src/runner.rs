@@ -42,7 +42,7 @@ pub fn check<'a>(
         .map(|def| ignore_patterns(config, Some(def), &deps.root_uri))
         .collect();
     let global_ignores = ignore_patterns(config, None, &deps.root_uri);
-    let run = |i: usize| check_file(&deps.theme[i], config, deps, &ignores, &global_ignores);
+    let run = |i: usize| check_file(deps.theme[i], config, deps, &ignores, &global_ignores);
 
     let n = deps.theme.len();
     let threads = match threads {
