@@ -11,12 +11,13 @@ mod service;
 mod url;
 mod validate;
 
+use crate::cache::{Cache, Validation};
 use crate::docs::Schema;
 use crate::json::{array_index, js_number_to_string};
 use service::{get, js_string, Obj, SVal, Service};
 use std::collections::HashSet;
 use std::hash::{BuildHasherDefault, Hasher};
-use std::sync::{PoisonError, RwLock};
+use std::sync::{Arc, PoisonError, RwLock};
 use validate::{is_draft_2020, RegexCache, VResult, V};
 
 /// An `l10n.t` argument.
@@ -106,6 +107,7 @@ impl Hasher for Fx {
 
 pub(crate) type FxBuild = BuildHasherDefault<Fx>;
 
+#[derive(Clone)]
 pub struct Problem {
     pub message: String,
     pub start: usize,
@@ -115,6 +117,8 @@ pub struct Problem {
 pub struct JsonValidator {
     svc: RwLock<Service>,
     regexes: RegexCache,
+    /// The validations of a [`crate::Checker`]'s earlier runs, which used the same schemas.
+    kept: Option<Arc<Cache>>,
 }
 
 /// `schemaAllowsComments` / `schemaAllowsTrailingCommas`. Their results don't matter with
@@ -180,24 +184,38 @@ impl JsonValidator {
         JsonValidator {
             svc: RwLock::new(Service::new(defs)),
             regexes: RwLock::default(),
+            kept: None,
+        }
+    }
+
+    /// A validator that reuses the validations in `kept`, and adds its own. Every validator that
+    /// shares `kept` validates with the same `defs`.
+    pub(crate) fn keeping(defs: &[Schema], kept: Arc<Cache>) -> Self {
+        JsonValidator {
+            kept: Some(kept),
+            ..Self::new(defs)
         }
     }
 
     /// `validate(uri, jsonString)`: problems with byte offsets into `source`.
     pub fn validate(&self, uri: &str, source: &str) -> Result<Vec<Problem>, String> {
-        Ok(self
-            .do_validation(uri, source)?
-            .into_iter()
-            .map(|(p, _)| p)
-            .collect())
+        let validation = self.validation(uri, source);
+        let problems = validation.as_ref().as_ref().map_err(Clone::clone)?;
+        Ok(problems.iter().map(|(p, _)| p.clone()).collect())
     }
 
     /// `isValid(service, uri, jsonString)`: no error-severity problems.
     pub fn is_valid(&self, uri: &str, source: &str) -> Result<bool, String> {
-        Ok(self
-            .do_validation(uri, source)?
-            .iter()
-            .all(|(_, error)| !error))
+        let validation = self.validation(uri, source);
+        let problems = validation.as_ref().as_ref().map_err(Clone::clone)?;
+        Ok(problems.iter().all(|(_, error)| !error))
+    }
+
+    fn validation(&self, uri: &str, source: &str) -> Arc<Validation> {
+        match &self.kept {
+            Some(kept) => kept.validation(uri, source, || self.do_validation(uri, source)),
+            None => Arc::new(self.do_validation(uri, source)),
+        }
     }
 
     /// `doValidation` with `{ schemaValidation: 'error', trailingCommas: 'ignore', comments:

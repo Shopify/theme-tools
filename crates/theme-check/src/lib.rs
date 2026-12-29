@@ -75,6 +75,7 @@
 // The port's internals, for the CLI and the specs. They aren't part of the API.
 #[doc(hidden)]
 pub mod block_parameters;
+mod cache;
 #[doc(hidden)]
 pub mod checks;
 #[doc(hidden)]
@@ -122,13 +123,15 @@ pub use docs::Schema;
 pub use fs::{Disk, FileSystem, MemoryFs};
 pub use liquid_ast as ast;
 
+use cache::Cache;
 use context::{Config, Mode};
 use serde_json::{Map, Value};
-use source::{to_source_code, SourceCode};
+use source::SourceCode;
 use std::collections::HashMap;
 use std::fmt;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// What a run found.
 #[derive(Clone, Debug)]
@@ -227,8 +230,8 @@ fn resolve(path: &Path) -> String {
     node::posix_resolve(&cwd, &path.to_string_lossy())
 }
 
-fn report(theme: &[SourceCode], offenses: &[context::Offense]) -> Report {
-    let files: HashMap<&str, &SourceCode> = theme.iter().map(|f| (f.uri.as_str(), f)).collect();
+fn report(theme: &[&SourceCode], offenses: &[context::Offense]) -> Report {
+    let files: HashMap<&str, &SourceCode> = theme.iter().map(|f| (f.uri.as_str(), *f)).collect();
     let offenses = offenses
         .iter()
         .map(|o| {
@@ -307,6 +310,7 @@ pub struct Checker {
     ignore: Vec<String>,
     threads: usize,
     downloaded: docs::ThemeLiquidDocsManager,
+    cache: Arc<Cache>,
 }
 
 impl Default for Checker {
@@ -325,6 +329,7 @@ impl Checker {
             ignore: Vec::new(),
             threads: 0,
             downloaded: docs::ThemeLiquidDocsManager::new(Box::new(|_| {})),
+            cache: Arc::new(Cache::new(0)),
         }
     }
 
@@ -334,9 +339,11 @@ impl Checker {
         self
     }
 
-    /// The schemas that JSON is validated with, instead of downloading them.
+    /// The schemas that JSON is validated with, instead of downloading them. The work that
+    /// [`Self::cache`] kept is dropped, because its validations used the old schemas.
     pub fn schemas(mut self, schemas: Vec<Schema>) -> Self {
         self.schemas = Some(schemas);
+        self.cache = Arc::new(Cache::new(self.cache.budget()));
         self
     }
 
@@ -384,6 +391,34 @@ impl Checker {
     /// on the calling thread. A check that panics panics on the calling thread either way.
     pub fn threads(mut self, threads: usize) -> Self {
         self.threads = threads;
+        self
+    }
+
+    /// How much work the checker keeps between runs, in bytes of the files' text. A run reads
+    /// every file, and it reuses the parse and the JSON validation of each file whose path and
+    /// text are the same as in an earlier run, so a theme is checked again faster after a few of
+    /// its files change. The work that was used the least recently goes first.
+    ///
+    /// 0, the default, keeps nothing. The parse of a file takes about 10 to 40 times as much memory
+    /// as its text.
+    ///
+    /// ```
+    /// # use theme_check::{Checker, Docs, MemoryFs};
+    /// let checker = Checker::new()
+    /// #   .docs(Docs::from_json("[]", "[]", "[]", "{}")?)
+    /// #   .schemas(Vec::new())
+    ///     .cache(64 << 20);
+    /// let theme: MemoryFs = [("/theme/snippets/a.liquid", "{{ 'x' | nope }}")]
+    ///     .into_iter()
+    ///     .collect();
+    /// let first = checker.run(&theme, "/theme")?;
+    /// // The second run parses nothing: the text of the theme is the same.
+    /// let second = checker.run(&theme, "/theme")?;
+    /// assert_eq!(first.offenses.len(), second.offenses.len());
+    /// # Ok::<(), theme_check::Error>(())
+    /// ```
+    pub fn cache(mut self, bytes: usize) -> Self {
+        self.cache = Arc::new(Cache::new(bytes));
         self
     }
 
@@ -476,10 +511,11 @@ impl Cancelable<'_> {
                 }
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let theme = files
-            .iter()
-            .map(|(u, s)| stop().map(|()| to_source_code(u, s)))
-            .collect::<Result<Vec<SourceCode>, _>>()?;
+        let parsed = files
+            .into_iter()
+            .map(|(u, s)| stop().map(|()| checker.cache.parse(&u, s)))
+            .collect::<Result<Vec<_>, _>>()?;
+        let theme: Vec<&SourceCode> = parsed.iter().map(|f| f.source_code()).collect();
         // ponytail: themes only. Theme app extensions need `Mode::App`, and its schemas and
         // checks; add a `Checker` setting for it when someone checks one.
         let schemas = match &checker.schemas {
@@ -498,6 +534,7 @@ impl Cancelable<'_> {
             &fs::Uris(fs),
             docset,
             schemas,
+            Some(&checker.cache),
             checker.threads,
             cancelled,
         )
@@ -509,6 +546,7 @@ impl Cancelable<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashSet;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Mutex;
     use std::thread::ThreadId;
@@ -609,5 +647,161 @@ mod tests {
             .unwrap_err();
         assert!(e.is_cancelled());
         assert_eq!(COUNTED.load(Ordering::Relaxed), 1);
+    }
+
+    static SOURCES: Mutex<Vec<(PathBuf, usize)>> = Mutex::new(Vec::new());
+
+    /// Records where the text of each file that it checks is.
+    struct RecordSource;
+
+    impl<'a> LiquidCheck<'a> for RecordSource {
+        fn start(&mut self, cx: &mut Context<'a>) -> CheckResult {
+            let at = cx.source().as_ptr() as usize;
+            SOURCES.lock().unwrap().push((cx.path(), at));
+            Ok(())
+        }
+    }
+
+    static RECORD_SOURCE: Check = check(
+        "RecordSource",
+        Create::Liquid(|_| Some(Box::new(RecordSource))),
+    );
+
+    fn sources_of_run(checker: &Checker, fs: &MemoryFs) -> HashMap<PathBuf, usize> {
+        SOURCES.lock().unwrap().clear();
+        checker.run(fs, "/theme").unwrap();
+        SOURCES.lock().unwrap().drain(..).collect()
+    }
+
+    #[test]
+    fn a_kept_file_is_not_parsed_again() {
+        let checker = checker(&RECORD_SOURCE).threads(1).cache(1 << 20);
+        let first = sources_of_run(&checker, &theme());
+        let edited: MemoryFs = [
+            ("/theme/snippets/a.liquid", ""),
+            ("/theme/snippets/b.liquid", "{{ b }}"),
+        ]
+        .into_iter()
+        .collect();
+        let second = sources_of_run(&checker, &edited);
+        let (a, b) = (
+            Path::new("/theme/snippets/a.liquid"),
+            Path::new("/theme/snippets/b.liquid"),
+        );
+        assert_eq!(second[a], first[a], "the unchanged file's parse is reused");
+        assert_ne!(second[b], first[b], "the changed file is parsed again");
+        let third = sources_of_run(&checker, &theme());
+        assert_eq!(third[b], first[b], "the file's first text is still kept");
+    }
+
+    const SECTION_SCHEMA: &str = r#"{
+        "type": "object",
+        "properties": { "name": { "type": "string" } },
+        "required": ["name"]
+    }"#;
+
+    const LOCALE_SCHEMA: &str = r#"{
+        "type": "object",
+        "additionalProperties": { "type": ["string", "object"] }
+    }"#;
+
+    fn schemas(section: &str) -> Vec<Schema> {
+        let schema = |uri: &str, file_match: &str, json: &str| Schema {
+            uri: uri.into(),
+            file_match: vec![file_match.into()],
+            json: json.into(),
+        };
+        vec![
+            schema("https://x/section.json", "sections/*.liquid", section),
+            schema("https://x/locale.json", "locales/*.json", LOCALE_SCHEMA),
+        ]
+    }
+
+    fn section(schema: &str) -> String {
+        format!(
+            "<div>{{{{ section.settings.title }}}}</div>\n{{% schema %}}{schema}{{% endschema %}}"
+        )
+    }
+
+    fn files(section_schema: &str, locale: &str) -> MemoryFs {
+        [
+            (
+                "/theme/sections/a.liquid".to_string(),
+                section(section_schema),
+            ),
+            (
+                "/theme/sections/b.liquid".to_string(),
+                section(r#"{ "name": "B" }"#),
+            ),
+            (
+                "/theme/locales/en.default.json".to_string(),
+                r#"{ "a": "A", "b": { "c": "C" } }"#.into(),
+            ),
+            ("/theme/locales/fr.json".to_string(), locale.into()),
+            (
+                "/theme/templates/index.json".to_string(),
+                r#"{ "sections": {}, "order": [] }"#.into(),
+            ),
+        ]
+        .into_iter()
+        .collect()
+    }
+
+    fn offenses(report: &Report) -> Vec<String> {
+        report.offenses.iter().map(|o| format!("{o:?}")).collect()
+    }
+
+    fn with_schemas(checker: Checker, section: &str) -> Checker {
+        checker
+            .docs(Docs::from_json("[]", "[]", "[]", "{}").unwrap())
+            .schemas(schemas(section))
+            .threads(1)
+    }
+
+    #[test]
+    fn a_kept_run_reports_what_a_new_checker_reports() {
+        let kept = with_schemas(Checker::new().cache(1 << 20), SECTION_SCHEMA);
+        let edits = [
+            (r#"{ "name": "A" }"#, r#"{ "a": "A", "b": { "c": "C" } }"#),
+            (r#"{ "name": 1 }"#, r#"{ "a": "A", "b": { "c": "C" } }"#),
+            (r#"{ "name": 1 }"#, r#"{ "a": 1, "d": "D" }"#),
+            (r#"{ "name": "A" }"#, r#"{ "a": "A", "b": { "c": "C" } }"#),
+            (r#"{ "name": 1 }"#, r#"{ "a": 1, "d": "D" }"#),
+            (r#"{ "name": "A", }"#, r#"{ "a": "A" "#),
+        ];
+        let mut reported = HashSet::new();
+        for (step, (section_schema, locale)) in edits.into_iter().enumerate() {
+            let fs = files(section_schema, locale);
+            let new = with_schemas(Checker::new(), SECTION_SCHEMA);
+            let expected = offenses(&new.run(&fs, "/theme").unwrap());
+            assert_eq!(
+                offenses(&kept.run(&fs, "/theme").unwrap()),
+                expected,
+                "step {step}"
+            );
+            reported.extend(expected);
+        }
+        assert!(
+            reported.len() > 3,
+            "the edits change what is reported: {reported:?}"
+        );
+    }
+
+    #[test]
+    fn new_schemas_drop_the_kept_validations() {
+        let fs = files(r#"{ "name": 1 }"#, "{}");
+        let kept = with_schemas(Checker::new().cache(1 << 20), SECTION_SCHEMA);
+        let strict = offenses(&kept.run(&fs, "/theme").unwrap());
+        let kept = kept.schemas(schemas("{}"));
+        let new = with_schemas(Checker::new(), "{}");
+        let expected = offenses(&new.run(&fs, "/theme").unwrap());
+        assert_ne!(strict, expected, "the schemas change what is reported");
+        assert_eq!(offenses(&kept.run(&fs, "/theme").unwrap()), expected);
+    }
+
+    #[test]
+    fn threads_share_a_checker() {
+        fn send_sync<T: Send + Sync>() {}
+        send_sync::<Checker>();
     }
 }

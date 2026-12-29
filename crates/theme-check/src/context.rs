@@ -289,7 +289,7 @@ pub struct Providers {
 
 /// TS `AugmentedDependencies`, minus per-file bits. All lookups are memoized and `Sync`.
 pub struct Deps<'a> {
-    pub theme: &'a [SourceCode<'a>],
+    pub theme: &'a [&'a SourceCode<'a>],
     pub root_uri: String,
     pub mode: Mode,
     pub fs: &'a dyn FileSystem,
@@ -351,7 +351,7 @@ pub struct RecordedCall {
 
 impl<'a> Deps<'a> {
     pub fn new(
-        theme: &'a [SourceCode<'a>],
+        theme: &'a [&'a SourceCode<'a>],
         root_uri: &str,
         mode: Mode,
         fs: &'a dyn FileSystem,
@@ -532,7 +532,7 @@ impl<'a> Deps<'a> {
     fn schema_at(&self, i: usize) -> Option<&ThemeSchema<'a>> {
         let theme = self.theme;
         self.schemas[i]
-            .get_or_init(|| to_schema_with(self.mode, &theme[i], self.schema_validator.as_ref()))
+            .get_or_init(|| to_schema_with(self.mode, theme[i], self.schema_validator.as_ref()))
             .as_ref()
     }
 
@@ -584,7 +584,7 @@ impl<'a> Deps<'a> {
                 })
                 .as_ref()?,
         };
-        let f = &self.theme[i];
+        let f = self.theme[i];
         self.doc_defs[i]
             .get_or_init(|| {
                 f.liquid_ast()

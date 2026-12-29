@@ -452,8 +452,9 @@ fn run_check_specs(dir: &Path) -> (usize, usize) {
                 case["config"].as_object().cloned().unwrap_or_default(),
                 Vec::new(),
             );
+            let parsed: Vec<&SourceCode> = theme.iter().collect();
             let mut deps = Deps::new(
-                &theme,
+                &parsed,
                 ROOT,
                 mode(case),
                 &fs,
@@ -615,8 +616,9 @@ fn run_graph_specs(dir: &Path) -> (usize, usize) {
                 .iter()
                 .map(|(uri, src)| to_source_code(uri, src))
                 .collect();
+            let parsed: Vec<&SourceCode> = theme.iter().collect();
             let deps = Deps::new(
-                &theme,
+                &parsed,
                 ROOT,
                 mode(case),
                 &fs,
@@ -794,8 +796,9 @@ fn run_parity(dir: &Path) -> (usize, usize) {
             let fs = MockFs::new(&files);
             let uri = path::join(ROOT, &[rel]);
             let theme = [to_source_code(&uri, template)];
+            let parsed: Vec<&SourceCode> = theme.iter().collect();
             let deps = Deps::new(
-                &theme,
+                &parsed,
                 ROOT,
                 Mode::Theme,
                 &fs,

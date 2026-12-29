@@ -533,7 +533,7 @@ impl<'d, 'a> Builder<'d, 'a> {
         let text;
         let local;
         let sc: &SourceCode = match self.theme_files.get(uri.as_str()) {
-            Some(&i) => &deps.theme[i],
+            Some(&i) => deps.theme[i],
             None => {
                 text = deps.fs.read_file(&uri)?;
                 local = to_source_code(&uri, &text);
@@ -911,7 +911,7 @@ impl<'d, 'a> Builder<'d, 'a> {
         let text;
         let local;
         let sc: &SourceCode = match self.theme_files.get(uri.as_str()) {
-            Some(&i) => &deps.theme[i],
+            Some(&i) => deps.theme[i],
             None => {
                 text = deps.fs.read_file(&uri)?;
                 local = to_source_code(&uri, &text);
@@ -1013,7 +1013,7 @@ impl<'d, 'a> Builder<'d, 'a> {
         let text;
         let local;
         let sc: &SourceCode = match self.theme_files.get(uri.as_str()) {
-            Some(&i) => &self.deps.theme[i],
+            Some(&i) => self.deps.theme[i],
             None => {
                 let Ok(read) = self.deps.fs.read_file(&uri) else {
                     return Ok(None);

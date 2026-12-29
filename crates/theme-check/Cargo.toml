@@ -16,6 +16,7 @@ liquid-ast.workspace = true
 liquid-parser.workspace = true
 serde_json = { version = "1", features = ["preserve_order"] }
 regex = "1"
+self_cell = "1"
 yaml-rust2 = { version = "0.11", default-features = false }
 
 [[test]]
