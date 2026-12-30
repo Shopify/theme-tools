@@ -453,16 +453,6 @@ fn run_check_specs(dir: &Path) -> (usize, usize) {
                 Vec::new(),
             );
             let parsed: Vec<&SourceCode> = theme.iter().collect();
-            let mut deps = Deps::new(
-                &parsed,
-                ROOT,
-                mode(case),
-                &fs,
-                docset.as_ref(),
-                Providers {
-                    theme_schemas: true,
-                },
-            );
             // Which files render which, as production gets it from the theme graph.
             let mut edges = Vec::new();
             for r in case["references"].as_array().into_iter().flatten() {
@@ -498,21 +488,59 @@ fn run_check_specs(dir: &Path) -> (usize, usize) {
                     })
                     .collect()
             };
-            deps.recorded = answers("getReferences", "target");
-            deps.recorded.extend(answers("getDependencies", "source"));
-            deps.recorded
-                .extend(remote.iter().map(|(url, text)| RecordedCall {
-                    dep: "remoteFileSize".into(),
-                    method: None,
-                    args: json!([url]),
-                    result: Ok(json!(text.as_str().unwrap().len())),
-                }));
-            deps.mocked = vec![
-                "getReferences".into(),
-                "getDependencies".into(),
-                "remoteFileSize".into(),
-            ];
+            let mut recorded = answers("getReferences", "target");
+            recorded.extend(answers("getDependencies", "source"));
+            recorded.extend(remote.iter().map(|(url, text)| RecordedCall {
+                dep: "remoteFileSize".into(),
+                method: None,
+                args: json!([url]),
+                result: Ok(json!(text.as_str().unwrap().len())),
+            }));
+            let new_deps = || {
+                let mut deps = Deps::new(
+                    &parsed,
+                    ROOT,
+                    mode(case),
+                    &fs,
+                    docset.as_ref(),
+                    Providers {
+                        theme_schemas: true,
+                    },
+                );
+                deps.recorded = recorded.clone();
+                deps.mocked = vec![
+                    "getReferences".into(),
+                    "getDependencies".into(),
+                    "remoteFileSize".into(),
+                ];
+                deps
+            };
+            let deps = new_deps();
             let out = theme_check::runner::check(&config, &deps, 1, &|| false).unwrap();
+            // A run that checks one file, and reads the others, reports what the full run
+            // reports for that file.
+            let deps_of_each: Vec<Deps> = theme.iter().map(|_| new_deps()).collect();
+            let one_at_a_time: Vec<Value> = deps_of_each
+                .iter()
+                .enumerate()
+                .flat_map(|(i, deps)| {
+                    let one = theme_check::runner::check_files(&config, deps, &[i], 1, &|| false);
+                    one.unwrap().offenses
+                })
+                .map(|o| spec_offense(&o, &theme, true))
+                .collect();
+            let all: Vec<Value> = out
+                .offenses
+                .iter()
+                .map(|o| spec_offense(o, &theme, true))
+                .collect();
+            if one_at_a_time != all {
+                problems.push(format!(
+                    "one file at a time: expected {}, got {}",
+                    Value::Array(all),
+                    Value::Array(one_at_a_time)
+                ));
+            }
 
             let mut expected = case["offenses"].as_array().cloned().unwrap_or_default();
             for e in &mut expected {

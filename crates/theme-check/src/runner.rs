@@ -36,15 +36,37 @@ pub fn check<'a>(
     threads: usize,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Option<CheckOutput> {
+    let all: Vec<usize> = (0..deps.theme.len()).collect();
+    check_files(config, deps, &all, threads, cancelled)
+}
+
+/// [`check`] on the files of `deps.theme` at the indices `files`, with output in the order of
+/// `files`. The checks still look up every file of `deps.theme`, so a file's offenses are the
+/// ones [`check`] reports for it.
+pub fn check_files<'a>(
+    config: &'a Config,
+    deps: &'a Deps<'a>,
+    files: &[usize],
+    threads: usize,
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> Option<CheckOutput> {
     let ignores: Vec<Vec<Minimatch>> = config
         .checks
         .iter()
         .map(|def| ignore_patterns(config, Some(def), &deps.root_uri))
         .collect();
     let global_ignores = ignore_patterns(config, None, &deps.root_uri);
-    let run = |i: usize| check_file(deps.theme[i], config, deps, &ignores, &global_ignores);
+    let run = |i: usize| {
+        check_file(
+            deps.theme[files[i]],
+            config,
+            deps,
+            &ignores,
+            &global_ignores,
+        )
+    };
 
-    let n = deps.theme.len();
+    let n = files.len();
     let threads = match threads {
         0 => std::thread::available_parallelism().map_or(1, |n| n.get()),
         t => t,
