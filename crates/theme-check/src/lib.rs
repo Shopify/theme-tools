@@ -127,10 +127,10 @@ use cache::Cache;
 use context::{Config, Mode};
 use serde_json::{Map, Value};
 use source::SourceCode;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::ops::Range;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 /// What a run found.
@@ -139,7 +139,8 @@ use std::sync::Arc;
 pub struct Report {
     /// In file order.
     pub offenses: Vec<Offense>,
-    /// The files that were checked.
+    /// The files that were checked: every file of the theme, or the named files of
+    /// [`Checker::run_files`] that are in it.
     pub files: Vec<PathBuf>,
 }
 
@@ -220,6 +221,22 @@ pub fn check(root: &Path, config: Option<&Path>) -> Result<Report, Error> {
 pub fn fix(root: &Path, config: Option<&Path>) -> Result<(), Error> {
     let config = config.map(resolve);
     Ok(node::check_and_autofix(&resolve(root), config.as_deref())?)
+}
+
+/// `path` from `root`, with `.` and `..` resolved by the platform's path components: on Windows,
+/// `/` and `\` both separate them and `C:` names a drive, and on Unix, `\` is part of a name.
+fn lexical_path(root: &Path, path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for component in root.join(path).components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            component => out.push(component),
+        }
+    }
+    out
 }
 
 /// `path` made absolute, as the CLI does.
@@ -429,6 +446,46 @@ impl Checker {
         self.cancelable(&|| false).run(fs, root)
     }
 
+    /// Checks only `files` of the theme at `root` in `fs`, for a run that needs the offenses of a
+    /// few files, like the ones being edited. It reads every file that [`Self::run`] reads, so
+    /// the checks that look at other files still find them: the locales, the snippets that a file
+    /// renders, the blocks of a section and the theme graph. A file has the offenses that
+    /// [`Self::run`] reports for it, in the same order.
+    ///
+    /// A relative path in `files` is from `root`. A path that isn't one of the files that
+    /// [`Self::run`] checks, such as an ignored file, isn't checked: [`Report::files`] lists the
+    /// files that were.
+    ///
+    /// ```
+    /// # use theme_check::{Checker, Docs, MemoryFs};
+    /// let fs: MemoryFs = [
+    ///     ("/theme/snippets/card.liquid", "{% doc %} @param {string} [title] {% enddoc %}{{ 'x' | nope }}"),
+    ///     ("/theme/snippets/page.liquid", "{% render 'card', heading: 'Hi' %}"),
+    /// ]
+    /// .into_iter()
+    /// .collect();
+    /// let checker = Checker::new()
+    /// #   .docs(Docs::from_json("[]", "[]", "[]", "{}")?)
+    /// #   .schemas(Vec::new())
+    ///     .checks(theme_check::checks().filter(|c| {
+    ///         ["UnknownFilter", "UnrecognizedRenderSnippetArguments"].contains(&c.code)
+    ///     }));
+    /// let report = checker.run_files(&fs, "/theme", ["snippets/page.liquid"])?;
+    /// assert_eq!(report.files, [std::path::PathBuf::from("/theme/snippets/page.liquid")]);
+    /// // card.liquid isn't checked, but its doc still says that `title` is its only parameter.
+    /// let checks: Vec<_> = report.offenses.iter().map(|o| o.check).collect();
+    /// assert_eq!(checks, ["UnrecognizedRenderSnippetArguments"]);
+    /// # Ok::<(), theme_check::Error>(())
+    /// ```
+    pub fn run_files(
+        &self,
+        fs: &dyn FileSystem,
+        root: impl AsRef<Path>,
+        files: impl IntoIterator<Item = impl AsRef<Path>>,
+    ) -> Result<Report, Error> {
+        self.cancelable(&|| false).run_files(fs, root, files)
+    }
+
     /// This checker, for a run that stops when `cancelled` returns true. It's called before each
     /// file is read, parsed and checked, and before the theme graph is built, from the threads
     /// that do it.
@@ -462,6 +519,31 @@ pub struct Cancelable<'a> {
 impl Cancelable<'_> {
     /// [`Checker::run`], or an error whose [`Error::is_cancelled`] is true if it was cancelled.
     pub fn run(&self, fs: &dyn FileSystem, root: impl AsRef<Path>) -> Result<Report, Error> {
+        self.check(fs, root.as_ref(), None)
+    }
+
+    /// [`Checker::run_files`], or an error whose [`Error::is_cancelled`] is true if it was
+    /// cancelled.
+    pub fn run_files(
+        &self,
+        fs: &dyn FileSystem,
+        root: impl AsRef<Path>,
+        files: impl IntoIterator<Item = impl AsRef<Path>>,
+    ) -> Result<Report, Error> {
+        let files: Vec<PathBuf> = files
+            .into_iter()
+            .map(|f| f.as_ref().to_path_buf())
+            .collect();
+        self.check(fs, root.as_ref(), Some(&files))
+    }
+
+    /// Checks every file of the theme at `root`, or only `files`.
+    fn check(
+        &self,
+        fs: &dyn FileSystem,
+        root: &Path,
+        files: Option<&[PathBuf]>,
+    ) -> Result<Report, Error> {
         let Cancelable { checker, cancelled } = *self;
         let stop = || {
             if cancelled() {
@@ -470,7 +552,7 @@ impl Cancelable<'_> {
                 Ok(())
             }
         };
-        let root = resolve(root.as_ref());
+        let root = resolve(root);
         let root_uri = path::file_uri(&root);
         let settings = node::config::resolve_check_settings(checker.settings.clone())?;
         let recommended = node::config::recommended_with(settings.clone())?;
@@ -501,6 +583,14 @@ impl Cancelable<'_> {
             .filter(|p| !ignores.iter().any(|m| m.matches(p)))
             .collect();
         paths.sort_by(|a, b| node::locale_compare(a, b));
+        // The indices in `paths` of the files to check.
+        let checked: Option<Vec<usize>> = files.map(|files| {
+            let root = Path::new(&root);
+            let named: HashSet<PathBuf> = files.iter().map(|f| lexical_path(root, f)).collect();
+            (0..paths.len())
+                .filter(|&i| named.contains(&lexical_path(root, Path::new(&paths[i]))))
+                .collect()
+        });
         let files = paths
             .iter()
             .map(|p| {
@@ -529,6 +619,7 @@ impl Cancelable<'_> {
         let offenses = node::check_theme(
             &config,
             &theme,
+            checked.as_deref(),
             &root_uri,
             Mode::Theme,
             &fs::Uris(fs),
@@ -539,14 +630,20 @@ impl Cancelable<'_> {
             cancelled,
         )
         .ok_or_else(Error::cancelled)?;
-        Ok(report(&theme, &offenses))
+        let mut report = report(&theme, &offenses);
+        if let Some(checked) = checked {
+            report.files = checked
+                .into_iter()
+                .map(|i| std::mem::take(&mut report.files[i]))
+                .collect();
+        }
+        Ok(report)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashSet;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Mutex;
     use std::thread::ThreadId;
@@ -568,6 +665,17 @@ mod tests {
     impl<'a> LiquidCheck<'a> for Count {
         fn start(&mut self, _: &mut Context<'a>) -> CheckResult {
             COUNTED.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        }
+    }
+
+    static CHECKED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    struct RecordFile;
+
+    impl<'a> LiquidCheck<'a> for RecordFile {
+        fn start(&mut self, cx: &mut Context<'a>) -> CheckResult {
+            CHECKED.lock().unwrap().push(cx.file.uri.clone());
             Ok(())
         }
     }
@@ -599,6 +707,7 @@ mod tests {
     );
     static COUNT: Check = check("Count", Create::Liquid(|_| Some(Box::new(Count))));
     static PANIC: Check = check("Panic", Create::Liquid(|_| Some(Box::new(Panic))));
+    static RECORD_FILE: Check = check("RecordFile", Create::Liquid(|_| Some(Box::new(RecordFile))));
 
     fn checker(check: &'static Check) -> Checker {
         Checker::new()
@@ -803,5 +912,220 @@ mod tests {
     fn threads_share_a_checker() {
         fn send_sync<T: Send + Sync>() {}
         send_sync::<Checker>();
+    }
+
+    /// A theme whose offenses need other files: a snippet's doc, the default locales, the blocks
+    /// of a section and the theme graph.
+    fn linked_theme() -> MemoryFs {
+        [
+            (
+                "/theme/snippets/card.liquid",
+                "{% doc %} @param {string} title {% enddoc %}{{ title | nope }}{{ heading }}",
+            ),
+            (
+                "/theme/snippets/page.liquid",
+                "{% render 'card', heading: 'Hi' %}{{ 'hello' | t }}{{ 'gone' | t }}",
+            ),
+            ("/theme/snippets/orphan.liquid", "{{ 'x' | nope }}"),
+            (
+                "/theme/sections/main.liquid",
+                r#"{% render 'page' %}{% content_for 'blocks' %}
+{% schema %}{"name": "t:names.main", "settings": [{"type": "text", "id": "s", "label": "t:names.gone"}],
+"blocks": [{"type": "tile"}, {"type": "missing"}]}{% endschema %}"#,
+            ),
+            (
+                "/theme/blocks/tile.liquid",
+                r#"{% schema %}{"name": "Tile", "settings": [{"type": "text", "id": "a"}, {"type": "text", "id": "a"}]}{% endschema %}"#,
+            ),
+            ("/theme/layout/theme.liquid", "{{ content_for_header }}{{ content_for_layout }}"),
+            ("/theme/templates/index.json", r#"{"sections": {"m": {"type": "main"}}, "order": ["m"]}"#),
+            ("/theme/locales/en.default.json", r#"{"hello": "Hi", "bye": "Bye"}"#),
+            ("/theme/locales/en.default.schema.json", r#"{"names": {"main": "Main"}}"#),
+            ("/theme/locales/fr.json", r#"{"bye": "Salut"}"#),
+        ]
+        .into_iter()
+        .collect()
+    }
+
+    fn recommended() -> Checker {
+        Checker::new()
+            .docs(Docs::from_json(r#"[{"name": "t"}]"#, "[]", "[]", "{}").unwrap())
+            .schemas(Vec::new())
+    }
+
+    /// `(check, path, start)` of each offense, in order.
+    fn located(report: &Report) -> Vec<(&'static str, PathBuf, Position)> {
+        report
+            .offenses
+            .iter()
+            .map(|o| (o.check, o.path.clone(), o.start))
+            .collect()
+    }
+
+    #[test]
+    fn named_files_have_the_offenses_of_a_full_run_in_order() {
+        let fs = linked_theme();
+        for threads in [1, 3] {
+            let checker = recommended().threads(threads);
+            let full = checker.run(&fs, "/theme").unwrap();
+            let page = |p: &str| full.offenses.iter().any(|o| o.path == Path::new(p));
+            assert!(
+                page("/theme/snippets/page.liquid") && page("/theme/locales/fr.json"),
+                "the theme needs offenses that other files cause: {:?}",
+                located(&full)
+            );
+            let n = full.files.len();
+            let selections: Vec<Vec<usize>> = (0..n)
+                .map(|i| vec![i])
+                .chain([(0..n).step_by(2).collect(), (1..n).step_by(2).collect()])
+                .chain([(0..n).rev().collect()])
+                .collect();
+            for selection in selections {
+                let named: Vec<&PathBuf> = selection.iter().map(|&i| &full.files[i]).collect();
+                let report = checker.run_files(&fs, "/theme", &named).unwrap();
+                let mut files = named.clone();
+                files.sort_by_key(|f| full.files.iter().position(|g| g == *f));
+                assert_eq!(report.files.iter().collect::<Vec<_>>(), files);
+                let expected: Vec<_> = located(&full)
+                    .into_iter()
+                    .filter(|(_, path, _)| named.contains(&path))
+                    .collect();
+                assert_eq!(located(&report), expected, "{named:?}, {threads} threads");
+            }
+        }
+    }
+
+    #[test]
+    fn a_named_file_is_found_by_the_lookups_of_the_others() {
+        let fs = linked_theme();
+        let checker = recommended()
+            .checks(checks().filter(|c| c.code == "UnrecognizedRenderSnippetArguments"));
+        let named = checker
+            .run_files(&fs, "/theme", ["snippets/page.liquid"])
+            .unwrap();
+        assert_eq!(located(&named).len(), 1, "{:?}", located(&named));
+        let alone: MemoryFs = [(
+            "/theme/snippets/page.liquid",
+            fs.read_to_string("/theme/snippets/page.liquid".as_ref())
+                .unwrap(),
+        )]
+        .into_iter()
+        .collect();
+        let walked = checker.run(&alone, "/theme").unwrap();
+        assert!(
+            walked.offenses.is_empty(),
+            "without card.liquid, nothing is unrecognized: {:?}",
+            located(&walked)
+        );
+    }
+
+    #[test]
+    fn only_the_named_files_are_checked() {
+        let fs = linked_theme();
+        let checker = checker(&RECORD_FILE).ignore(["orphan.liquid"]).threads(1);
+        let report = checker
+            .run_files(
+                &fs,
+                "/theme",
+                [
+                    "/theme/snippets/page.liquid",
+                    "./blocks/../layout/theme.liquid",
+                    "snippets/page.liquid",
+                    "snippets/orphan.liquid",
+                    "snippets/missing.liquid",
+                    "/other/snippets/card.liquid",
+                ],
+            )
+            .unwrap();
+        let files = ["/theme/layout/theme.liquid", "/theme/snippets/page.liquid"];
+        assert_eq!(report.files, files.map(PathBuf::from));
+        assert_eq!(*CHECKED.lock().unwrap(), files.map(path::file_uri));
+        let none = checker
+            .run_files(&fs, "/theme", Vec::<PathBuf>::new())
+            .unwrap();
+        assert_eq!((none.files.len(), none.offenses.len()), (0, 0));
+    }
+
+    #[test]
+    fn a_named_file_is_found_with_each_separator_of_the_platform() {
+        let fs = linked_theme();
+        let native = Path::new("snippets").join("card.liquid");
+        let mut names = vec![native.clone(), Path::new("/theme").join(&native)];
+        if cfg!(windows) {
+            names.extend(
+                ["snippets\\card.liquid", "\\theme/snippets\\card.liquid"].map(PathBuf::from),
+            );
+        }
+        for name in names {
+            let report = recommended().run_files(&fs, "/theme", [&name]).unwrap();
+            assert_eq!(
+                report.files,
+                [PathBuf::from("/theme/snippets/card.liquid")],
+                "{name:?}"
+            );
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_backslash_is_part_of_a_file_name_on_unix() {
+        let fs: MemoryFs = [("/theme/snippets/a\\b.liquid", "")].into_iter().collect();
+        let checked = |name: &str| {
+            let report = recommended().run_files(&fs, "/theme", [name]).unwrap();
+            report.files.len()
+        };
+        assert_eq!(checked("snippets/a\\b.liquid"), 1);
+        assert_eq!(checked("snippets/a/b.liquid"), 0);
+    }
+
+    #[test]
+    fn a_run_of_named_files_can_be_cancelled() {
+        let e = recommended()
+            .cancelable(&|| true)
+            .run_files(&linked_theme(), "/theme", ["snippets/page.liquid"])
+            .unwrap_err();
+        assert!(e.is_cancelled());
+    }
+
+    #[test]
+    fn a_kept_run_of_named_files_reports_what_a_new_checker_reports() {
+        let kept = recommended().cache(1 << 20);
+        let named = ["snippets/page.liquid", "sections/main.liquid"];
+        let mut fs = linked_theme();
+        kept.run(&fs, "/theme").unwrap();
+        // Edits to files that aren't named, then to a named one. Each changes what is reported
+        // for the named files.
+        let edits = [
+            (
+                "/theme/snippets/card.liquid",
+                "{% doc %}\n@param {string} title\n@param {string} heading\n{% enddoc %}{{ title }}{{ heading }}",
+            ),
+            (
+                "/theme/locales/en.default.json",
+                r#"{"hello": "Hi", "bye": "Bye", "gone": "Gone"}"#,
+            ),
+            (
+                "/theme/snippets/page.liquid",
+                "{% render 'card', title: 'Hi' %}{{ 'nope' | t }}",
+            ),
+        ];
+        let mut reported = Vec::new();
+        for (step, edit) in [None].into_iter().chain(edits.map(Some)).enumerate() {
+            if let Some((path, text)) = edit {
+                fs.insert_bytes(path, text.into());
+            }
+            let new = recommended().run_files(&fs, "/theme", named).unwrap();
+            let expected = located(&new);
+            let report = kept.run_files(&fs, "/theme", named).unwrap();
+            assert_eq!(report.files, new.files, "step {step}");
+            assert_eq!(located(&report), expected, "step {step}");
+            reported.push(expected);
+        }
+        reported.dedup();
+        assert_eq!(
+            reported.len(),
+            4,
+            "each edit changes what is reported: {reported:?}"
+        );
     }
 }

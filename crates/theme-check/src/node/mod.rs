@@ -317,6 +317,7 @@ pub(crate) fn run<R>(
     let offenses = check_theme(
         &core,
         &theme,
+        None,
         &config.root_uri,
         mode,
         &Uris(&Disk),
@@ -341,12 +342,15 @@ pub(crate) fn run<R>(
 
 /// The rest of `themeCheckRun`: core `check(theme, config, dependencies)` with theme-check-node's
 /// dependencies, on `threads` threads as in [`crate::runner::check`]. `root_uri` is the config's.
-/// The validators reuse the validations of `kept`, which were made with `schemas`. `None` if
-/// `cancelled` returned true before the graph or a file.
+/// With `files`, only the files of `theme` at those indices are checked, as in
+/// [`crate::runner::check_files`]; the dependencies still see every file. The validators reuse
+/// the validations of `kept`, which were made with `schemas`. `None` if `cancelled` returned true
+/// before the graph or a file.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn check_theme(
     core: &Config,
     theme: &[&SourceCode],
+    files: Option<&[usize]>,
     root_uri: &str,
     mode: Mode,
     fs: &dyn FileSystem,
@@ -408,7 +412,11 @@ pub(crate) fn check_theme(
         return None;
     }
     deps.theme_graph = Some(crate::graph::build_theme_graph(&deps, &|_| None, None));
-    Some(crate::runner::check(core, &deps, threads, cancelled)?.offenses)
+    let out = match files {
+        Some(files) => crate::runner::check_files(core, &deps, files, threads, cancelled),
+        None => crate::runner::check(core, &deps, threads, cancelled),
+    };
+    Some(out?.offenses)
 }
 
 // ---------------------------------------------------------------------------------------------
