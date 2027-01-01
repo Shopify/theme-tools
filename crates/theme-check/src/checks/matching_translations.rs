@@ -1,9 +1,11 @@
-use crate::context::{CheckDef, CheckError, CheckResult, Context, Create, JsonCheck, Severity};
+use crate::context::{
+    CheckDef, CheckError, CheckResult, Context, Create, JsonCheck, Severity, TranslationPaths,
+};
 use crate::fixes::{Fix, Suggestion};
-use crate::json::{JsonKind, JsonNode, JsonRef, Lit, LiteralNode, PropertyNode};
+use crate::json::{visit_json, JsonKind, JsonNode, JsonRef, Lit, LiteralNode, PropertyNode};
 use liquid_ast::Span;
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 pub static MATCHING_TRANSLATIONS: CheckDef = CheckDef {
     code: "MatchingTranslations",
@@ -21,13 +23,13 @@ const PLURALIZATION_KEYS: &[&str] = &["zero", "one", "two", "few", "many", "othe
 struct Check<'a> {
     ast: &'a JsonNode<'a>,
     is_schema_translation_file: bool,
-    default_translations: HashSet<String>,
-    /// A JS Set: insertion order, deletions remove.
-    missing: Vec<String>,
-    missing_set: HashSet<String>,
-    /// A JS Map: (path, latest node), in first-insertion order.
-    nodes_by_path: Vec<(String, &'a PropertyNode<'a>)>,
-    path_index: HashMap<String, usize>,
+    /// The default locale's paths, from `start`.
+    default_translations: Option<&'a TranslationPaths>,
+    /// The JS Set of missing translations: whether each of `default_translations`' paths is
+    /// still missing in this file.
+    missing: Vec<bool>,
+    /// The path of the property that `enter` is on.
+    path: String,
 }
 
 fn create<'a>(cx: &mut Context<'a>) -> Option<Box<dyn JsonCheck<'a> + 'a>> {
@@ -48,12 +50,27 @@ fn create<'a>(cx: &mut Context<'a>) -> Option<Box<dyn JsonCheck<'a> + 'a>> {
     Some(Box::new(Check {
         ast,
         is_schema_translation_file: crate::path::has_extension(uri, ".schema.json"),
-        default_translations: HashSet::new(),
+        default_translations: None,
         missing: Vec::new(),
-        missing_set: HashSet::new(),
-        nodes_by_path: Vec::new(),
-        path_index: HashMap::new(),
+        path: String::new(),
     }))
+}
+
+impl TranslationPaths {
+    /// `new Set(jsonPaths(json))`, which throws like `jsonPaths`.
+    fn new(json: Option<&Value>) -> Result<Self, CheckError> {
+        let mut all = Vec::new();
+        json_paths(json, &mut all, None)?;
+        let mut paths = Vec::with_capacity(all.len());
+        let mut index = HashMap::with_capacity(all.len());
+        for path in all {
+            if !index.contains_key(&path) {
+                index.insert(path.clone(), paths.len());
+                paths.push(path);
+            }
+        }
+        Ok(TranslationPaths { paths, index })
+    }
 }
 
 /// `jsonPaths(json)`: leaf paths, recursing into anything `typeof 'object'` (so `null` throws).
@@ -143,7 +160,8 @@ impl<'a> JsonCheck<'a> for RequireOther {
         {
             return Ok(());
         }
-        let path = object_path(ancestors, node);
+        let mut path = String::new();
+        object_path(&mut path, ancestors, prop);
         if is_external_path(&path) || path == "shopify" || path == "customer_accounts" {
             return Ok(());
         }
@@ -155,17 +173,17 @@ impl<'a> JsonCheck<'a> for RequireOther {
     }
 }
 
-/// `objectPath(ancestors.concat(node))`: the keys of the properties down to `node`, joined by dots.
-fn object_path<'a>(ancestors: &[JsonRef<'a>], node: JsonRef<'a>) -> String {
-    ancestors
-        .iter()
-        .chain([&node])
-        .filter_map(|a| match a {
-            JsonRef::Property(p) => Some(p.key.value.as_ref()),
-            _ => None,
-        })
-        .collect::<Vec<&str>>()
-        .join(".")
+/// `objectPath(ancestors.concat(node))`, in `out`: the keys of the properties down to `prop`,
+/// joined by dots.
+fn object_path(out: &mut String, ancestors: &[JsonRef<'_>], prop: &PropertyNode<'_>) {
+    out.clear();
+    for ancestor in ancestors {
+        if let JsonRef::Property(p) = ancestor {
+            out.push_str(&p.key.value);
+            out.push('.');
+        }
+    }
+    out.push_str(&prop.key.value);
 }
 
 fn is_external_path(path: &str) -> bool {
@@ -176,27 +194,52 @@ fn is_pluralization_path(path: &str) -> bool {
     PLURALIZATION_KEYS.iter().any(|k| path.ends_with(k))
 }
 
-impl<'a> Check<'a> {
-    /// `closestTranslationKey(key)`: the node of the path sharing the most leading parts.
-    fn closest(&self, key: &str) -> Span {
-        let key_parts: Vec<&str> = key.split('.').collect();
-        let mut best: Option<&PropertyNode> = None;
-        let mut max = 0;
-        for (path, node) in &self.nodes_by_path {
-            let common = path
-                .split('.')
-                .zip(&key_parts)
-                .take_while(|(a, b)| a == *b)
-                .count();
-            if common > max {
-                max = common;
-                best = Some(node);
+/// The JS Map `nodesByPath` that the check fills as it visits the file: each property's path,
+/// with the last property that has it, in the order that the first one was visited.
+fn nodes_by_path<'a>(ast: &'a JsonNode<'a>) -> Vec<(String, &'a PropertyNode<'a>)> {
+    let mut nodes: Vec<(String, &'a PropertyNode<'a>)> = Vec::new();
+    let mut index: HashMap<String, usize> = HashMap::new();
+    let mut path = String::new();
+    visit_json(ast.to_ref(), |node, ancestors, is_exit| {
+        let (false, JsonRef::Property(prop)) = (is_exit, node) else {
+            return;
+        };
+        object_path(&mut path, ancestors, prop);
+        match index.get(&path) {
+            Some(&i) => nodes[i].1 = prop,
+            None => {
+                index.insert(path.clone(), nodes.len());
+                nodes.push((path.clone(), prop));
             }
         }
-        // `nodesByPath.get(closestMatch ?? '') ?? ast` (a top-level `""` key has path '').
-        best.or_else(|| self.path_index.get("").map(|&i| self.nodes_by_path[i].1))
-            .map_or(self.ast.span(), |n| n.span)
+    });
+    nodes
+}
+
+/// `closestTranslationKey(key)`: the node of the path sharing the most leading parts.
+fn closest(nodes_by_path: &[(String, &PropertyNode)], ast: &JsonNode, key: &str) -> Span {
+    let key_parts: Vec<&str> = key.split('.').collect();
+    let mut best: Option<&PropertyNode> = None;
+    let mut max = 0;
+    for (path, node) in nodes_by_path {
+        let common = path
+            .split('.')
+            .zip(&key_parts)
+            .take_while(|(a, b)| a == *b)
+            .count();
+        if common > max {
+            max = common;
+            best = Some(node);
+        }
     }
+    // `nodesByPath.get(closestMatch ?? '') ?? ast` (a top-level `""` key has path '').
+    best.or_else(|| {
+        nodes_by_path
+            .iter()
+            .find(|(path, _)| path.is_empty())
+            .map(|(_, node)| *node)
+    })
+    .map_or(ast.span(), |n| n.span)
 }
 
 impl<'a> JsonCheck<'a> for Check<'a> {
@@ -205,19 +248,17 @@ impl<'a> JsonCheck<'a> for Check<'a> {
     }
 
     fn start(&mut self, cx: &mut Context<'a>) -> CheckResult {
-        let defaults = if self.is_schema_translation_file {
-            cx.default_schema_translations()
+        let deps = cx.deps;
+        let paths = if self.is_schema_translation_file {
+            deps.default_schema_translation_paths
+                .get_or_init(|| TranslationPaths::new(deps.default_schema_translations()))
         } else {
-            cx.default_translations()
+            deps.default_translation_paths
+                .get_or_init(|| TranslationPaths::new(deps.default_translations()))
         };
-        let mut paths = Vec::new();
-        json_paths(defaults, &mut paths, None)?;
-        for p in paths {
-            self.default_translations.insert(p.clone());
-            if self.missing_set.insert(p.clone()) {
-                self.missing.push(p);
-            }
-        }
+        let paths = paths.as_ref().map_err(CheckError::clone)?;
+        self.missing = vec![true; paths.paths.len()];
+        self.default_translations = Some(paths);
         Ok(())
     }
 
@@ -227,33 +268,27 @@ impl<'a> JsonCheck<'a> for Check<'a> {
         ancestors: &[JsonRef<'a>],
         cx: &mut Context<'a>,
     ) -> CheckResult {
-        let JsonRef::Property(prop) = node else {
+        let (JsonRef::Property(prop), Some(defaults)) = (node, self.default_translations) else {
             return Ok(());
         };
-        let path = object_path(ancestors, node);
-        match self.path_index.get(&path) {
-            Some(&i) => self.nodes_by_path[i].1 = prop,
-            None => {
-                self.path_index
-                    .insert(path.clone(), self.nodes_by_path.len());
-                self.nodes_by_path.push((path.clone(), prop));
-            }
-        }
-
-        if self.default_translations.is_empty()
+        if defaults.paths.is_empty()
             || PLURALIZATION_KEYS.contains(&prop.key.value.as_ref())
             || !matches!(prop.value, JsonNode::Literal(_))
-            || is_external_path(&path)
         {
             return Ok(());
         }
-        if self.default_translations.contains(&path) {
-            self.missing_set.remove(&path);
+        object_path(&mut self.path, ancestors, prop);
+        let path = self.path.as_str();
+        if is_external_path(path) {
+            return Ok(());
+        }
+        if let Some(&i) = defaults.index.get(path) {
+            self.missing[i] = false;
             return Ok(());
         }
         let suggest = vec![Suggestion::new(
             "Delete unneeded translation key",
-            Fix::json_remove(path.as_str()),
+            Fix::json_remove(path),
         )];
         cx.report_with(
             format!("A default translation for '{path}' does not exist"),
@@ -265,14 +300,24 @@ impl<'a> JsonCheck<'a> for Check<'a> {
     }
 
     fn end(&mut self, cx: &mut Context<'a>) -> CheckResult {
-        for path in &self.missing {
-            if !self.missing_set.contains(path)
-                || is_pluralization_path(path)
-                || is_external_path(path)
-            {
-                continue;
-            }
-            let loc = self.closest(path);
+        let Some(defaults) = self.default_translations else {
+            return Ok(());
+        };
+        let mut missing = defaults
+            .paths
+            .iter()
+            .zip(&self.missing)
+            .filter(|(path, &is_missing)| {
+                is_missing && !is_pluralization_path(path) && !is_external_path(path)
+            })
+            .map(|(path, _)| path)
+            .peekable();
+        if missing.peek().is_none() {
+            return Ok(());
+        }
+        let nodes_by_path = nodes_by_path(self.ast);
+        for path in missing {
+            let loc = closest(&nodes_by_path, self.ast, path);
             let fix = Fix::json_add(path.as_str(), Value::from("TODO"));
             cx.report_with(
                 format!("The translation for '{path}' is missing"),

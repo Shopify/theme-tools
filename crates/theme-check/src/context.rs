@@ -306,6 +306,10 @@ pub struct Deps<'a> {
     default_schema_locale: OnceLock<String>,
     default_translations: OnceLock<Option<Value>>,
     default_schema_translations: OnceLock<Option<Value>>,
+    /// MatchingTranslations' paths of `default_translations` and of
+    /// `default_schema_translations`, or why they have none.
+    pub(crate) default_translation_paths: OnceLock<Result<TranslationPaths, CheckError>>,
+    pub(crate) default_schema_translation_paths: OnceLock<Result<TranslationPaths, CheckError>>,
     /// Answers for the deps in `mocked`, which a spec states rather than derives from the theme
     /// (`references`, remote files).
     pub recorded: Vec<RecordedCall>,
@@ -337,6 +341,14 @@ pub(crate) struct ScopedCssClasses {
     pub per_uri: HashMap<String, Arc<HashSet<String>>>,
     pub assets: HashSet<String>,
     pub all: HashSet<String>,
+}
+
+/// MatchingTranslations' `new Set(jsonPaths(defaultTranslations))`: the leaf paths of a default
+/// locale, in order and with no repeats, and the index of each path. They are the same for each
+/// locale file of a run.
+pub(crate) struct TranslationPaths {
+    pub paths: Vec<String>,
+    pub index: HashMap<String, usize>,
 }
 
 /// `deps[dep](...args)` or `deps[dep][method](...args)`, and what it returns (`Ok`) or throws
@@ -387,6 +399,8 @@ impl<'a> Deps<'a> {
             default_schema_locale: OnceLock::new(),
             default_translations: OnceLock::new(),
             default_schema_translations: OnceLock::new(),
+            default_translation_paths: OnceLock::new(),
+            default_schema_translation_paths: OnceLock::new(),
             recorded: Vec::new(),
             mocked: Vec::new(),
             theme_graph: None,
