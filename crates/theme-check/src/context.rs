@@ -22,9 +22,12 @@ pub enum Severity {
     Info = 2,
 }
 
+/// What the files of a run are, as `.theme-check.yml`'s `context` says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
+    /// A theme.
     Theme,
+    /// A theme app extension.
     App,
 }
 
