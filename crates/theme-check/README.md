@@ -50,6 +50,9 @@ them, it runs the recommended checks on every core, with the docs and schemas do
 theme-liquid-docs. Checks of your own walk the AST, as in the
 [crate docs](https://docs.rs/theme-check).
 
+`Checker::new().mode(Mode::App)` checks a theme app extension, as `.theme-check.yml`'s
+`context: app` does. The default is a theme.
+
 `checker.run_files(&fs, "/theme", ["sections/header.liquid"])` checks only the files it names,
 such as the files being edited. It still reads every file of the theme, so the checks that look at
 other files, like the locales, the snippets that a file renders and the theme graph, find them.

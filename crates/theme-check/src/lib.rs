@@ -117,14 +117,14 @@ pub mod visitor;
 pub mod yaml;
 
 pub use context::{
-    CheckDef as Check, CheckError, CheckResult, Context, Create, LiquidCheck, Severity,
+    CheckDef as Check, CheckError, CheckResult, Context, Create, LiquidCheck, Mode, Severity,
 };
 pub use docs::Schema;
 pub use fs::{Disk, FileSystem, MemoryFs};
 pub use liquid_ast as ast;
 
 use cache::Cache;
-use context::{Config, Mode};
+use context::Config;
 use serde_json::{Map, Value};
 use source::SourceCode;
 use std::collections::{HashMap, HashSet};
@@ -326,6 +326,7 @@ pub struct Checker {
     settings: Map<String, Value>,
     ignore: Vec<String>,
     threads: usize,
+    mode: Mode,
     downloaded: docs::ThemeLiquidDocsManager,
     cache: Arc<Cache>,
 }
@@ -345,6 +346,7 @@ impl Checker {
             settings: Map::new(),
             ignore: Vec::new(),
             threads: 0,
+            mode: Mode::Theme,
             downloaded: docs::ThemeLiquidDocsManager::new(Box::new(|_| {})),
             cache: Arc::new(Cache::new(0)),
         }
@@ -408,6 +410,32 @@ impl Checker {
     /// on the calling thread. A check that panics panics on the calling thread either way.
     pub fn threads(mut self, threads: usize) -> Self {
         self.threads = threads;
+        self
+    }
+
+    /// Whether `root` is a theme, the default, or a theme app extension, as `.theme-check.yml`'s
+    /// `context` says. It decides how the checks read the files: with [`Mode::App`], a file in
+    /// `blocks` is an app block, whose schema isn't a theme block's, and a snippet sees the objects
+    /// of the block that renders it. Without [`Self::schemas`], it also decides the schemas that
+    /// are downloaded. The work that [`Self::cache`] kept is dropped, because its validations may
+    /// have used other schemas.
+    ///
+    /// ```
+    /// # use theme_check::{Checker, Docs, MemoryFs, Mode};
+    /// let extension: MemoryFs = [("/extension/blocks/app.liquid", "{{ block.id }}")]
+    ///     .into_iter()
+    ///     .collect();
+    /// let report = Checker::new()
+    /// #   .docs(Docs::from_json("[]", "[]", "[]", "{}")?)
+    /// #   .schemas(Vec::new())
+    ///     .mode(Mode::App)
+    ///     .run(&extension, "/extension")?;
+    /// assert_eq!(report.files, [std::path::PathBuf::from("/extension/blocks/app.liquid")]);
+    /// # Ok::<(), theme_check::Error>(())
+    /// ```
+    pub fn mode(mut self, mode: Mode) -> Self {
+        self.mode = mode;
+        self.cache = Arc::new(Cache::new(self.cache.budget()));
         self
     }
 
@@ -606,11 +634,9 @@ impl Cancelable<'_> {
             .map(|(u, s)| stop().map(|()| checker.cache.parse(&u, s)))
             .collect::<Result<Vec<_>, _>>()?;
         let theme: Vec<&SourceCode> = parsed.iter().map(|f| f.source_code()).collect();
-        // ponytail: themes only. Theme app extensions need `Mode::App`, and its schemas and
-        // checks; add a `Checker` setting for it when someone checks one.
         let schemas = match &checker.schemas {
             Some(schemas) => schemas,
-            None => checker.downloaded.schemas(Mode::Theme),
+            None => checker.downloaded.schemas(checker.mode),
         };
         let docset = match &checker.docs {
             Some(docs) => &docs.0,
@@ -621,7 +647,7 @@ impl Cancelable<'_> {
             &theme,
             checked.as_deref(),
             &root_uri,
-            Mode::Theme,
+            checker.mode,
             &fs::Uris(fs),
             docset,
             schemas,
@@ -756,6 +782,34 @@ mod tests {
             .unwrap_err();
         assert!(e.is_cancelled());
         assert_eq!(COUNTED.load(Ordering::Relaxed), 1);
+    }
+
+    static MODES: Mutex<Vec<Mode>> = Mutex::new(Vec::new());
+
+    /// Records the mode that each file is checked in.
+    struct RecordMode;
+
+    impl<'a> LiquidCheck<'a> for RecordMode {
+        fn start(&mut self, cx: &mut Context<'a>) -> CheckResult {
+            MODES.lock().unwrap().push(cx.mode());
+            Ok(())
+        }
+    }
+
+    static RECORD_MODE: Check = check("RecordMode", Create::Liquid(|_| Some(Box::new(RecordMode))));
+
+    #[test]
+    fn the_checks_read_the_files_in_the_mode_of_the_checker() {
+        let modes_of_run = |checker: Checker| {
+            MODES.lock().unwrap().clear();
+            checker.threads(1).run(&theme(), "/theme").unwrap();
+            std::mem::take(&mut *MODES.lock().unwrap())
+        };
+        assert_eq!(modes_of_run(checker(&RECORD_MODE)), [Mode::Theme; 2]);
+        assert_eq!(
+            modes_of_run(checker(&RECORD_MODE).mode(Mode::App)),
+            [Mode::App; 2]
+        );
     }
 
     static SOURCES: Mutex<Vec<(PathBuf, usize)>> = Mutex::new(Vec::new());
